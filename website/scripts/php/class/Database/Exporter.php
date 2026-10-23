@@ -52,7 +52,7 @@ class Exporter extends Database
         // Note: we need to query all private records te be able to remove them from the target database after copying
         $sql = "SELECT Id, ImgFolder, ImgFolder||'/'||ImgName Img, Public, ShowLoc, LastChange, DatePublished
             FROM Images
-			WHERE " . self::SQL_UPDATEABLE;
+			WHERE ".self::SQL_UPDATEABLE;
 
         return $this->db->query($sql, PDO::FETCH_ASSOC);
     }
@@ -64,7 +64,7 @@ class Exporter extends Database
     private function setRecordsPublished(Sqlite $db): void
     {
         $time = time();
-        $sql = 'UPDATE Images SET DatePublished = :time WHERE (' . self::SQL_UPDATEABLE . ')';
+        $sql = 'UPDATE Images SET DatePublished = :time WHERE ('.self::SQL_UPDATEABLE.')';
         $stmtDateSrc = $db->prepare($sql);
         $stmtDateSrc->bindParam(':time', $time);
         $stmtDateSrc->execute();
@@ -152,7 +152,7 @@ class Exporter extends Database
     {
         $source = $this->getPath('Db');
         if (copy($source, $this->pathTargetDb)) {
-            return new Sqlite('sqlite:' . $this->pathTargetDb);
+            return new Sqlite('sqlite:'.$this->pathTargetDb);
         }
 
         $err = error_get_last();
@@ -172,12 +172,12 @@ class Exporter extends Database
         $stmtUpdate = $targetDb->prepare($sqlUpdate);
 
         foreach ($arrData as $row) {
-            $destImg = $this->pathTargetImages . '/' . $row['Img'];
+            $destImg = $this->pathTargetImages.'/'.$row['Img'];
             // copy image and update dimensions in database
             if ($row['Public'] === 1) {
-                $dir = $this->pathTargetImages . '/' . $row['ImgFolder'];
+                $dir = $this->pathTargetImages.'/'.$row['ImgFolder'];
                 $this->createImgDirectories($dir);
-                $srcImg = __DIR__ . '/../../../../dbprivate/images/' . $row['Img'];
+                $srcImg = __DIR__.'/../../../../dbprivate/images/'.$row['Img'];
                 $dimensions = $this->copyImage($srcImg, $destImg);
                 $stmtUpdate->execute([
                     ':iW' => $dimensions['imgWidth'],
@@ -202,7 +202,7 @@ class Exporter extends Database
     public function deleteImage(string $img): void
     {
         if ((is_file($img) === true) && unlink(realpath($img)) === false) {
-            throw new RuntimeException('could not delete image: ' . $img);
+            throw new RuntimeException('could not delete image: '.$img);
         }
     }
 
@@ -215,14 +215,14 @@ class Exporter extends Database
         if (!is_dir($dir)) {
             $created = mkdir($dir, 0755, true);
             if (!$created) {
-                throw new RuntimeException('creating directory ' . $dir . ' failed.<br>');
+                throw new RuntimeException('creating directory '.$dir.' failed.<br>');
             }
         }
         $dirThumbnails = str_replace('/images/', '/images/thumbs/', $dir);
         if (!is_dir($dirThumbnails)) {
             $created = mkdir($dirThumbnails, 0755, true);
             if (!$created) {
-                throw new RuntimeException('Creating thumbnails directory ' . $dir . ' failed.<br>');
+                throw new RuntimeException('Creating thumbnails directory '.$dir.' failed.<br>');
             }
         }
     }
@@ -236,12 +236,12 @@ class Exporter extends Database
      */
     private function copyImage(string $srcImg, string $destImg): array
     {
-    //    unlink($destImg);   // for some reason copy cannot overwrite
-    //    if (copy($srcImg, $destImg)) {
-    //        $thumbnail = new Thumbnail();
+        unlink($destImg);   // for some reason copy cannot overwrite
+        if (copy($srcImg, $destImg)) {
+            $thumbnail = new Thumbnail();
             $destPath = str_replace('/images/', '/images/thumbs/', $destImg);
-      //      unlink($destPath);
-     //       $thumbnail->create($destImg, $destPath, $thumbnail->width);
+            unlink($destPath);
+            $thumbnail->create($destImg, $destPath, $thumbnail->width);
             $imgSize = getimagesize($destImg);
             $thumbSize = getimagesize($destPath);
 
@@ -251,8 +251,8 @@ class Exporter extends Database
                 'thumbWidth' => $thumbSize[0],
                 'thumbHeight' => $thumbSize[1]
             ];
-        //} else {
-       //     throw new RuntimeException('Copying of image from ' . $srcImg . ' to ' . $destImg . ' failed.');
-       // }
+        } else {
+            throw new RuntimeException('Copying of image from '.$srcImg.' to '.$destImg.' failed.');
+        }
     }
 }
