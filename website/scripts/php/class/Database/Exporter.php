@@ -52,7 +52,7 @@ class Exporter extends Database
         // Note: we need to query all private records te be able to remove them from the target database after copying
         $sql = "SELECT Id, ImgFolder, ImgFolder||'/'||ImgName Img, Public, ShowLoc, LastChange, DatePublished
             FROM Images
-			--WHERE " . self::SQL_UPDATEABLE;
+			WHERE " . self::SQL_UPDATEABLE;
 
         return $this->db->query($sql, PDO::FETCH_ASSOC);
     }
