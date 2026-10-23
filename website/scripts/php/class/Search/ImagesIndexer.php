@@ -57,7 +57,6 @@ class ImagesIndexer extends Indexer
         $this->sqlSource->setOnlyChanged($onlyChanged);
 
         $this->db->beginTransaction();
-        $stmtSelect = $this->db->query($this->sqlSource->get());
 
         /* note: query should return records in a way that rowId is unique for fts4 */
         $stmtSelect = $this->db->query($this->sqlSource->get());
