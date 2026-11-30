@@ -94,13 +94,10 @@ class Exporter extends Database
     {
         set_time_limit(0);
 
-        $targetDb = $this->copyDatabase();
-        $targetDb->exec("ALTER TABLE Images ADD COLUMN ImgWidth INTEGER");
-        $targetDb->exec("ALTER TABLE Images ADD COLUMN ImgHeight INTEGER");
-        $targetDb->exec("ALTER TABLE Images ADD COLUMN ThumbWidth INTEGER");
-        $targetDb->exec("ALTER TABLE Images ADD COLUMN ThumbHeight INTEGER");
+        $sourceDb = $this->connect();
 
-        $this->copyImages($targetDb);
+        $targetDb = $this->copyDatabase();
+        $this->copyImages($sourceDb,$targetDb);
 
         // Note: Since the database is just copied over, we have to delete *all* private records every time.
         //      Doing this only for changed/new records is not enough,
@@ -123,8 +120,6 @@ class Exporter extends Database
         $num = $targetDb->exec($sql);
         echo "deleted $num from table Images_fts<br>";
 
-
-        $sourceDb = $this->connect();
         $this->setRecordsPublished($sourceDb);
         $this->setRecordsPublished($targetDb);
     }
@@ -161,15 +156,18 @@ class Exporter extends Database
 
     /**
      * Copy images of new or modified records.
+     * @param Sqlite $sourceDb
      * @param Sqlite $targetDb
      * @throws ImagickException
      */
-    private function copyImages(Sqlite $targetDb): void
+    private function copyImages(Sqlite $sourceDb, Sqlite $targetDb): void
     {
         $arrData = $this->getRecords();
 
+        // we need to update the dimensions in both databases, otherwise on the next export (database copy) the previous dimensions will be null (lost)
         $sqlUpdate = "UPDATE Images SET ImgWidth = :iW, ImgHeight = :iH, ThumbWidth = :tW, ThumbHeight = :tH WHERE Id = :id";
-        $stmtUpdate = $targetDb->prepare($sqlUpdate);
+        $stmtSrcUpdate = $sourceDb->prepare($sqlUpdate);
+        $stmtTrgUpdate = $targetDb->prepare($sqlUpdate);
 
         foreach ($arrData as $row) {
             $destImg = $this->pathTargetImages.'/'.$row['Img'];
@@ -179,13 +177,15 @@ class Exporter extends Database
                 $this->createImgDirectories($dir);
                 $srcImg = __DIR__.'/../../../../dbprivate/images/'.$row['Img'];
                 $dimensions = $this->copyImage($srcImg, $destImg);
-                $stmtUpdate->execute([
+                $params = [
                     ':iW' => $dimensions['imgWidth'],
                     ':iH' => $dimensions['imgHeight'],
                     ':tW' => $dimensions['thumbWidth'],
                     ':tH' => $dimensions['thumbHeight'],
                     ':id' => $row['Id']
-                ]);
+                ];
+                $stmtSrcUpdate->execute($params);
+                $stmtTrgUpdate->execute($params);
                 echo "exported $destImg {$row['Id']}<br>";
             } // delete records and previously copied images that are no longer public
             else {
