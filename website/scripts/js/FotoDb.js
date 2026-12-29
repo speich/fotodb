@@ -383,26 +383,50 @@ export class FotoDb {
 			}, false);
 		}
 
-		// keyword lookup
+		// keyword lookup: autocomplete (typeahead-standalone.js)
 		const kwName = document.getElementById('KeywordName');
 		if (kwName) {
-			kwName.addEventListener('keydown', e => {
-				if (e.key !== 'Enter') { return; }
-				const val = e.target.value.trim();
-				e.target.value = '';
-				if (!val) { return; }
-				fetch(this.apiUrl + '/keywords?q=' + encodeURIComponent(val))
-					.then(response => response.json())
-					.then(items => {
-						if (items && items.length) {
-							this.setKeyword(items[0].Id, items[0].NameDe);
+			if (typeof typeahead === 'function') {
+				typeahead({
+					input: kwName,
+					minLength: 2,
+					source: {
+						remote: {
+							url: query => this.apiUrl + '/keywords?q=' + encodeURIComponent(query),
+							debounce: 300
+						},
+						keys: ['NameDe']
+					},
+					display: k => k.NameDe,
+					templates: {
+						suggestion: k => `<div class="info">${k.NameDe}</div>`
+					},
+					preventSubmit: true,
+					autoSelect: false,
+					onSubmit: (evt, selected) => {
+						if (selected) {
+							this.setKeyword(selected.Id, selected.NameDe);
+							kwName.value = '';
+							return;
 						}
-						else {
-							this.setKeyword('', val);
-						}
-					})
-					.catch(error => console.log(error));
-			}, false);
+						// enter with no suggestion highlighted: pick the first match of the typed value, or add it without an id
+						const val = kwName.value.trim();
+						kwName.value = '';
+						if (!val) { return; }
+						fetch(this.apiUrl + '/keywords?q=' + encodeURIComponent(val))
+							.then(response => response.json())
+							.then(items => {
+								if (items && items.length) {
+									this.setKeyword(items[0].Id, items[0].NameDe);
+								}
+								else {
+									this.setKeyword('', val);
+								}
+							})
+							.catch(error => console.log(error));
+					},
+				});
+			}
 		}
 
 		// locations: enter adds the typed name, double click adds the selected option
