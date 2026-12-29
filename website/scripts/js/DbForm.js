@@ -347,7 +347,7 @@ export class DbForm {
 				const id = result.Image ? result.Image.Id : null;
 				if (!this.getCurImgId() && id) {
 					// newly inserted image: remember its id and mark it in the explorer
-					img.id = id;
+					img.dataset.id = id;
 					this.setCurImgId(id);
 					this.fotoDb.curImgId = id;
 					this.fotoDb.current.id = id;

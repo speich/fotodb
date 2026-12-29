@@ -53,7 +53,7 @@ $speciesSex->setSelected(4);
     <div id="LayoutSplit1">
         <div id="Left1">
             <div id="LayoutSplit3">
-            		<div id="PanelExplorer">
+            		<div id="PanelExplorer" class="Panel">
                                 <div class="ExplTopBar">View<select id="FEType">
                                         <option value="File" selected="selected">file explorer</option>
                                         <option value="Image">image explorer</option>
@@ -67,7 +67,7 @@ $speciesSex->setSelected(4);
                                 </div>
                             </div>
                 <div id="LeftSplitter" class="Splitter horizontal" title="drag to resize, double click to collapse"></div>
-                <div id="PanelExif" class="txtSmall"></div>
+                <div id="PanelExif" class="txtSmall Panel"></div>
             </div>
         </div><!-- End Left1 -->
         <div id="MainSplitter" class="Splitter vertical" title="drag to resize, double click to collapse"></div>
@@ -109,7 +109,7 @@ $speciesSex->setSelected(4);
                 </div><!-- End PanelTabs -->
                 </div><!-- End Right1 -->
                 <div id="RightSplitter" class="Splitter vertical" title="drag to resize, double click to collapse"></div>
-                <div id="PanelData">
+                <div id="PanelData" class="Panel">
                     <div id="ImgInfo">
                         <div id="ImgPath"></div>
                         <div class="InfoRow"><span class="InfoLabel">date original (from exif data)</span><input id="ImgDateOriginal" type="text" readonly></div>

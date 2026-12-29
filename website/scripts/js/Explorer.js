@@ -48,11 +48,11 @@ export class Explorer {
 				// after loading the folder, preselect the image from the url hash if any
 				if (this.doneFnc) { this.doneFnc(); }
 				const hash = window.location.hash.replace('#', '');
-				const img = (hash && this.type === 'File') ? this.parEl.querySelector('img[id="' + hash + '"]') : null;
+				const img = (hash && this.type === 'File') ? this.parEl.querySelector('img[data-id="' + hash + '"]') : null;
 				if (img) {
 					const row = img.closest('tr');
 					if (row) { this.highlightRow(row); }
-					img.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					this.scrollImgToCenter(img);
 				}
 			})
 			.catch(error => {
@@ -67,7 +67,7 @@ export class Explorer {
 	 */
 	displayFiles(data) {
 		this.dir = data.Current;
-		this.parEl.innerHTML = '';
+		this.parEl.replaceChildren();
 		if (!data.Items || !data.Items.length) {
 			return;
 		}
@@ -88,47 +88,43 @@ export class Explorer {
 					const folderImg = document.createElement('img');
 					folderImg.src = 'layout/images/folder.gif';
 					folderImg.style.width = 'inherit';
-					a.appendChild(folderImg);
-					a.appendChild(document.createTextNode(item.Name));
+					a.append(folderImg, item.Name);
 					const td = document.createElement('td');
-					td.appendChild(a);
-					tr.appendChild(td);
-					tr.appendChild(document.createElement('td'));
+					td.append(a);
+					tr.append(td, document.createElement('td'));
 				}
 				else {
 					const img = document.createElement('img');
 					img.src = (item.state === 'missing' ? 'layout/images/missing.gif' : item.Path + item.Name);
 					if (item.img.Id) {
-						img.id = item.img.Id;
+						img.dataset.id = item.img.Id;
 					}
 					const td = document.createElement('td');
 					td.className = item.state === 'done' ? 'MarkDone' : (item.state === 'missing' ? 'MarkMissing' : 'MarkOpen');
-					td.appendChild(img);
+					td.append(img);
 					const td2 = document.createElement('td');
+					const caption = [];
 					if (item.img.ImgTitle) {
-						td2.appendChild(document.createTextNode(item.img.ImgTitle));
-						td2.appendChild(document.createElement('br'));
+						caption.push(item.img.ImgTitle, document.createElement('br'));
 					}
-					td2.appendChild(document.createTextNode(item.Name));
+					caption.push(item.Name);
 					if (item.Size) {
-						td2.appendChild(document.createElement('br'));
-						td2.appendChild(document.createTextNode(item.Size));
+						caption.push(document.createElement('br'), item.Size);
 					}
 					if (item.img.Id) {
-						td2.appendChild(document.createElement('br'));
-						td2.appendChild(document.createTextNode('ID ' + item.img.Id));
+						caption.push(document.createElement('br'), 'ID ' + item.img.Id);
 					}
-					tr.appendChild(td);
-					tr.appendChild(td2);
+					td2.append(...caption);
+					tr.append(td, td2);
 				}
-				table.appendChild(tr);
+				table.append(tr);
 			});
-			this.parEl.appendChild(table);
+			this.parEl.append(table);
 		}
 		else {
 			const div = document.createElement('div');
 			div.className = 'ImgExplorer';
-			div.appendChild(document.createTextNode(data.Current));
+			div.append(data.Current);
 			data.Items.forEach(item => {
 				if (item.Type === 'Dir') {
 					return;
@@ -138,14 +134,12 @@ export class Explorer {
 				const img = document.createElement('img');
 				img.src = item.Path + item.Name;
 				if (item.img.Id) {
-					img.id = item.img.Id;
+					img.dataset.id = item.img.Id;
 				}
-				el.appendChild(img);
-				el.appendChild(document.createElement('br'));
-				el.appendChild(document.createTextNode(item.Name + ' ' + item.Size));
-				div.appendChild(el);
+				el.append(img, document.createElement('br'), item.Name + ' ' + item.Size);
+				div.append(el);
 			});
-			this.parEl.appendChild(div);
+			this.parEl.append(div);
 		}
 		if (this.doneFnc) { this.doneFnc(); }
 	}
@@ -180,6 +174,31 @@ export class Explorer {
 			}
 			else { fnc.call(obj, args); }
 		};
+	}
+
+	/**
+	 * Scroll the image into the vertical center of the explorer.
+	 * Thumbnail heights are only known after the images have loaded, so wait
+	 * for the image (and the rows before it) to finish loading before scrolling.
+	 * @param {HTMLImageElement} img
+	 */
+	scrollImgToCenter(img) {
+		if (!img) { return; }
+		const scroll = () => img.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		const scrollLater = () => scroll();
+		const imgs = this.parEl.getElementsByTagName('img');
+		let pending = 0;
+		for (let i = 0; i < imgs.length; i++) {
+			if (!imgs[i].complete) {
+				pending++;
+				imgs[i].addEventListener('load', () => {
+					if (--pending === 0) { scrollLater(); }
+				}, { once: true });
+			}
+		}
+		if (pending === 0) {
+			scrollLater();
+		}
 	}
 
 	/**

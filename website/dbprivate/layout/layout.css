@@ -45,8 +45,6 @@ html, body {
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	padding: 0.25rem;
-	box-sizing: border-box;
 }
 
 .ExplTopBar {
@@ -63,12 +61,6 @@ html, body {
 	flex: 1 1 auto;
 	overflow: auto;
 	min-height: 0;
-	padding: 0.25rem;
-	box-sizing: border-box;
-}
-
-/* exif data: sections with headings, label and value columns */
-.ExifCont {
 }
 
 .ExifSection {
@@ -138,7 +130,6 @@ html, body {
 	flex: 1 1 auto;
 	overflow: auto;
 	padding: 0.4rem;
-	background: #fffdf4;
 	border: 1px solid #888;
 }
 
@@ -148,11 +139,14 @@ html, body {
 
 #PanelData {
 	flex: none;
-	width: 50rem;
 	min-width: 10rem;
 	overflow: auto;
-	padding: 0.25rem;
 	height: 100%;
+}
+
+/* splitter panels share inner spacing */
+.Panel {
+	padding: 0.75rem;
 	box-sizing: border-box;
 }
 

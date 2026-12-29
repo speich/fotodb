@@ -138,39 +138,26 @@ export class FotoDb {
 	 * Attach click handlers to images in the explorer.
 	 */
 	bindExplorerClicks() {
-		const imgs = this.explorer.parEl.getElementsByTagName('img');
-		for (let i = 0; i < imgs.length; i++) {
-			const img = imgs[i];
-			if (img.closest('.dir') || img.parentElement.classList.contains('dir') || img.src.indexOf('folder.gif') > -1) {
-				continue;
-			}
-			if (!img.id) {
-				continue;	// no DB record (yet): handled via row click below
-			}
-			img.addEventListener('click', () => this.selectImage(img), false);
-		}
-		// also make rows clickable: clicking a non-done image just loads it
-		const rows = this.explorer.parEl.getElementsByTagName('tr');
-		for (let i = 0; i < rows.length; i++) {
-			const row = rows[i];
-			if (row.classList.contains('dir')) {
-				continue;
-			}
-			const img = row.getElementsByTagName('img')[0];
-			if (!img) {
-				continue;
-			}
-			row.addEventListener('click', e => {
-				if (e.target.tagName !== 'IMG' || !e.target.id) {
+		// event delegation: one handler on the explorer, bound once; the explorer is
+		// re-rendered on every load, so handler binding does not happen per row/image
+		if (!this.explorerClicksBound) {
+			this.explorerClicksBound = true;
+			this.explorer.parEl.addEventListener('click', e => {
+				const row = e.target.closest('tr');
+				const img = e.target.tagName === 'IMG' ? e.target : (row ? row.getElementsByTagName('img')[0] : null);
+				if (!img || img.closest('.dir') || img.parentElement.classList.contains('dir') || img.src.indexOf('folder.gif') > -1) {
+					return;
+				}
+				if (!(e.target.tagName === 'IMG' && e.target.dataset.id) && row) {
 					this.selectImage(img);
 				}
-				this.explorer.highlightRow(row);
-				}, false);
+				if (row) { this.explorer.highlightRow(row); }
+			}, false);
 		}
 
 		// the image in the url hash is selected (loads form + preview)
 		const hash = window.location.hash.replace('#', '');
-		const hashImg = hash ? this.explorer.parEl.querySelector('img[id="' + hash + '"]') : null;
+		const hashImg = hash ? this.explorer.parEl.querySelector('img[data-id="' + hash + '"]') : null;
 		if (hashImg && this.current.media !== hashImg) {
 			this.selectImage(hashImg);
 		}
@@ -184,17 +171,17 @@ export class FotoDb {
 	 * @param {HTMLImageElement} img
 	 */
 	selectImage(img) {
-		this.current = { media: img, id: img.id ? img.id : null, dirty: false };
-		this.curImgId = img.id ? img.id : null;
+		const imgId = img.dataset.id ? img.dataset.id : null;
+		this.current = { media: img, id: imgId, dirty: false };
+		this.curImgId = imgId;
 		this.fotoDb.setCurImgId(this.curImgId);
-		if (img.id && window.history.replaceState) {
-			window.history.replaceState(null, '', '#' + img.id);
+		if (imgId && window.history.replaceState) {
+			window.history.replaceState(null, '', '#' + imgId);
 		}
-
 		document.getElementById('ImgPreview').src = img.src;
 
-		if (img.id) {
-			this.loadImageById(img.id);
+		if (imgId) {
+			this.loadImageById(imgId);
 		}
 		else {
 			// unsaved image: show a blank form, load exif and let the user fill in details
@@ -713,7 +700,7 @@ export class FotoDb {
 					}
 					else {
 						elImg.parentElement.className = 'MarkOpen';
-						elImg.removeAttribute('id');
+						delete elImg.dataset.id;
 					}
 				}
 				this.curImgId = null;
@@ -726,7 +713,7 @@ export class FotoDb {
 				if (nextImg) {
 					this.explorer.highlightRow(nextImg.closest('tr'));
 					this.selectImage(nextImg);
-					nextImg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					this.explorer.scrollImgToCenter(nextImg);
 				}
 				else {
 					window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -754,7 +741,7 @@ export class FotoDb {
 
 	moveImage(dir) {
 		// current row: by id if saved, else the selected row in the explorer (image not yet in db has no id)
-		let curImg = this.curImgId ? document.getElementById(this.curImgId) : null;
+		let curImg = this.curImgId ? this.explorer.parEl.querySelector('img[data-id="' + this.curImgId + '"]') : null;
 		let row = curImg ? curImg.closest('tr') : document.querySelector('#ImgExpl tr.selected');
 		const rows = Array.from(document.querySelectorAll('#ImgExpl tr:not(.dir)'));
 		if (!rows.length) { return; }
@@ -769,7 +756,7 @@ export class FotoDb {
 		const img = row.getElementsByTagName('img')[0];
 		if (!img) { return; }
 		this.explorer.highlightRow(row);
-		img.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		this.explorer.scrollImgToCenter(img);
 		this.selectImage(img);
 	}
 

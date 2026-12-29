@@ -23,6 +23,13 @@ docker exec frankenphp sh -c 'php -l /app/fotodb/website/scripts/php/controller/
 - Database: SQLite file `website/example.sqlite`; no MariaDB needed for this app.
 - Do not try to run `php` or `composer` on the host directly.
 
+- Node/Bun are **not installed on the host** either. Bun runs in the `assets` container (`oven/bun:alpine`, same compose project, `~/Websites` mounted at `/app`).
+  Use it to syntax-check JS (there is no host `node`):
+
+  ```bash
+  docker exec assets bun build --no-bundle /app/fotodb/website/scripts/js/FotoDb.js
+  ```
+
 ## Modernization plan
 
 See `.junie/plans/fotodb-modernization.md`.
