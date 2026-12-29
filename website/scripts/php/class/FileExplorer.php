@@ -106,6 +106,9 @@ class FileExplorer {
             // parent directory link, do not display if already in TopDir
             $arrRemove[] = '..';
         }
+		if (!is_dir($filePath)) {
+			return [];
+		}
 		$files = scandir($filePath, SCANDIR_SORT_ASCENDING);
         $files = array_diff($files, $arrRemove);
 		if ($files) {
@@ -128,11 +131,86 @@ class FileExplorer {
 			}
 		}
 		else {
-			echo "Directory not found";
+			// do not echo anything here, the output would end up in the JSON response; the caller handles the empty result
 		}
 
 		return $arrFile;
 	}
+
+    /**
+     * Returns the directory listing and image states as plain data for JSON output.
+     * Each entry: {Name, Type: File|Dir, Path, Size, img: {Id|null, ImgTitle}, state: done|open|missing}
+     * @param array $arrFile a readDirWeb() result (first entry holds Current)
+     * @param string|null $Type File or Image (only File states are computed; kept for compatibility)
+     * @param int|string|null $Filter bit 1: hide done, bit 2: hide open
+     * @return array
+     */
+    public function toArray(array $arrFile, $Type = null, $Filter = null): array
+    {
+        if (!count($arrFile)) {
+            return ['Current' => '', 'Items' => []];
+        }
+        $current = $arrFile[0]['Current'];
+        $folderPrefix = $this->db->getPath('Img');
+        $Folder = trim(str_replace($folderPrefix, '', $current), '/');
+        $arrDbImg = $this->getDbData($Folder);
+        $items = [];
+        array_shift($arrFile);
+        foreach ($arrFile as $File) {
+            if ($File['Type'] === 'Dir') {
+                $items[] = [
+                    'Name' => $File['Name'],
+                    'Type' => 'Dir',
+                    'Path' => $File['Path'],
+                    'Size' => $File['Size'],
+                    'img' => ['Id' => null, 'ImgTitle' => ''],
+                    'state' => 'open'
+                ];
+                continue;
+            }
+            $dbImg = $File['DbImg'] ?? null;
+            $inDb = $dbImg !== null && array_key_exists($dbImg, $arrDbImg);
+            if ($Filter == 1 && $inDb) {
+                continue;
+            }
+            if ($Filter == 2 && !$inDb) {
+                continue;
+            }
+            $imgData = $inDb ? $arrDbImg[$dbImg] : null;
+            if ($inDb) {
+                unset($arrDbImg[$dbImg]);
+            }
+            $items[] = [
+                'Name' => $File['Name'],
+                'Type' => 'File',
+                'Path' => $File['Path'],
+                'Size' => $File['Size'],
+                'DbImg' => $dbImg,
+                'img' => [
+                    'Id' => $inDb ? (int)$imgData['Id'] : null,
+                    'ImgTitle' => $inDb ? (string)$imgData['ImgTitle'] : ''
+                ],
+                'state' => $inDb ? 'done' : 'open'
+            ];
+        }
+        // remaining db records have no file on disk -> missing
+        foreach ($arrDbImg as $img) {
+            if ($Filter == 2) {
+                continue;
+            }
+            $items[] = [
+                'Name' => basename($img['Img']),
+                'Type' => 'File',
+                'Path' => $current,
+                'Size' => '',
+                'DbImg' => $img['Img'],
+                'img' => ['Id' => (int)$img['Id'], 'ImgTitle' => (string)$img['ImgTitle']],
+                'state' => 'missing'
+            ];
+        }
+
+        return ['Current' => $current, 'Items' => $items];
+    }
 
     /**
      * Render file array as html

@@ -1,72 +1,73 @@
-define(['dojo/_base/declare'], function(declare) {
+/**
+ * Geonames reverse geocoder.
+ * Plain JavaScript class, returns promises.
+ */
+export class GeonamesGeocoder {
 
-  return declare(null, {
+	constructor() {
+		/** initial radius for reverse geocoding */
+		this.radius = 1;
+		this.radiusMax = 33;
+		/** user name for geonames service */
+		this.user = 'speichnet';
+		this.url = 'https://secure.geonames.org/findNearbyPlaceNameJSON';
+	}
 
-    /** initial radius for reverse geocoding */
-    radius: 1,
+	/**
+	 * Lookup place names near the given coordinates.
+	 * @param latLng google.maps.LatLng (only lat() and lng() are used)
+	 * @param {number} [radius]
+	 * @return {Promise<Array>}
+	 */
+	reverseGeocode(latLng, radius = this.radius) {
+		const query = '?lat=' + latLng.lat() + '&lng=' + latLng.lng() + '&radius=' + radius + '&username=' + this.user;
 
-    radiusMax: 33,
+		return fetch(this.url + query, {
+			mode: 'cors',
+			credentials: 'omit',
+			method: 'GET'
+		})
+			.then(response => {
+				if (response.ok) {
+					return response.json();
+				}
+				throw new Error(response.status + ' ' + response.statusText);
+			})
+			.then(json => {
+				if (json.geonames.length === 0 && radius < this.radiusMax) {
+					return this.reverseGeocode(latLng, radius * 3);
+				}
+				return json.geonames;
+			})
+			.catch(error => {
+				alert('Reverse geocoding failed: ' + error);
+			});
+	}
 
-    /** user name for geonames service */
-    user: 'speichnet',
+	/**
+	 * @param {Array<Object>} geonames
+	 * @param {number} [idx]
+	 * @return {string}
+	 */
+	getCountry(geonames, idx = 0) {
+		return geonames[idx].countryName;
+	}
 
-    url: 'https://secure.geonames.org/findNearbyPlaceNameJSON',
+	/**
+	 * @param {Array<Object>} geonames
+	 * @param {number} [idx]
+	 * @return {string}
+	 */
+	getName(geonames, idx = 0) {
+		return geonames[idx].name;
+	}
 
-    /**
-     *
-     * @param latLng
-     * @param [radius]
-     * @return {Promise<Response>}
-     */
-    reverseGeocode(latLng, radius = this.radius) {
-      let promise, query;
-
-      query = '?lat=' + latLng.lat() + '&lng=' + latLng.lng() + '&radius=' + radius + '&username=' + this.user;
-
-      promise = fetch(this.url + query, {
-        mode: 'cors',
-        credentials: 'omit',
-        method: 'GET'
-      })
-        .then(response => {
-          if (response.ok) {
-            return response.json();
-          } else {
-            throw new Error(response.status + ' ' + response.statusText);
-          }
-        })
-        .then(json => {
-          if (json.geonames.length === 0 && radius < this.radiusMax) {
-            radius *= 3;
-            return this.reverseGeocode(latLng, radius);
-          } else {
-
-            return json.geonames;
-          }
-        })
-        .catch(error => {
-          alert('Reverse geocoding failed: ' + error);
-        });
-
-      return promise;
-    },
-
-    /**
-     *
-     * @param {Array<Object>} geonames
-     * @param [idx]
-     * @return {*}
-     */
-    getCountry(geonames, idx = 0) {
-      return geonames[idx].countryName;
-    },
-
-    getName(geonames, idx = 0){
-      return geonames[idx].name;
-    },
-
-    getAdminName1(geonames, idx = 0) {
-      return geonames[idx].adminName1 || geonames[idx].adminName;
-    }
-  });
-});
+	/**
+	 * @param {Array<Object>} geonames
+	 * @param {number} [idx]
+	 * @return {string}
+	 */
+	getAdminName1(geonames, idx = 0) {
+		return geonames[idx].adminName1 || geonames[idx].adminName;
+	}
+}

@@ -4,8 +4,7 @@
  * You can either filter a HTMLElement (FldTarget), which is permanently visible, or
  * the element is only displayed when a key is pressed.
  * 
- *  @requires Tools class_tools.js
- */
+	 * */
  
 const FORMFILTER_NORMAL = 1;
 const FORMFILTER_SHOWHIDE = 2;
@@ -21,7 +20,6 @@ function Filter() {
 	else {
 		this.Type = 1;
 	}
-	this.Tools = new Tools();
 	this.PosSet = false;	// set to true if Filter's coordinates are set (to check -> do only once)
 	this.MinChar = 3;			// numbers of input characters before filtering
 } 
@@ -77,8 +75,9 @@ Filter.prototype.PosFilter = function() {
 			var H = parseInt(document.defaultView.getComputedStyle(this.FldSource, null).getPropertyValue("height"));
 			var P = parseInt(document.defaultView.getComputedStyle(this.FldSource, null).getPropertyValue("padding-top"));
 			var B = parseInt(document.defaultView.getComputedStyle(this.FldSource, null).getPropertyValue("border-left-width"));
-			this.FldTarget.style.top = this.Tools.GetPos(this.FldSource)[1] + H + (P*2) + B + 'px';
-			this.FldTarget.style.left = this.Tools.GetPos(this.FldSource)[0] + B + 'px';
+			const rect = this.FldSource.getBoundingClientRect();
+			this.FldTarget.style.top = (rect.top + window.scrollY) + H + (P*2) + B + 'px';
+			this.FldTarget.style.left = (rect.left + window.scrollX) + B + 'px';
 			this.PosSet = true;
 		}
 	}

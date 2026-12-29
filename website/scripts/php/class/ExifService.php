@@ -93,6 +93,42 @@ class ExifService
     }
 
     /**
+     * Returns exif data as plain nested arrays sorted by group name for JSON output.
+     * Returns null if there is no exif data.
+     * @param array|false $data array returned from exiftool
+     * @return array|null
+     */
+    public function toArray(array|false $data): ?array
+    {
+        if (!is_array($data)) {
+            return null;
+        }
+        $result = [];
+        foreach ($data as $heading => $group) {
+            if (is_array($group)) {
+                ksort($group);
+                if ($heading === 'Files') {
+                    $files = [];
+                    foreach ($group as $file) {
+                        $files[] = $file;
+                    }
+                    $result[$heading] = $files;
+                } else {
+                    $entries = [];
+                    foreach ($group as $key => $item) {
+                        $entries[$key] = is_array($item) ? implode(',', $item) : $item;
+                    }
+                    $result[$heading] = $entries;
+                }
+            } else {
+                $result[$heading] = $group;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Print exif data as a HTML table.
      * @param array $data array returned from exiftool
      * @return string HTML table

@@ -1,169 +1,158 @@
-define([
-  'dojo/_base/declare',
-  'fotodb/GeonamesGeocoder',
-  '//maps.googleapis.com/maps/api/js?key=' + dojoConfig.gmapsApiKey
-], function(declare, GeonamesGeocoder) {
+import { GeonamesGeocoder } from './GeonamesGeocoder.js';
 
-  /**
-   * Shortcut for document.getElementById
-   * @param {String} id
-   */
-  var byId = function(id) {
-    return document.getElementById(id);
-  };
+/**
+ * Google Map helper for FotoDB.
+ * Uses the legacy google.maps API loaded by the page.
+ */
+export class GoogleMap {
 
-  return declare(null, {
+	/**
+	 * @param {string} apiKey google maps api key
+	 */
+	constructor(apiKey) {
+		this.apiKey = apiKey;
+		this.gmaps = window.google && google.maps ? google.maps : null;
+		this.map = null;
+		this.mapLat = 45;	// initial map coordinates
+		this.mapLng = 12;
+		this.mapZoom = 5;	// initial map zoom
+		this.markers = [];
+		this.geocoder = null;
+	}
 
-    gmaps: google.maps,
-    map: null,
-    mapLat: 45,	// initial map coordinates
-    mapLng: 12,
-    mapZoom: 5,	// initial map zoom
-    markers: [],
-    fotoDb: null,
-    geocoder: null,
+	/**
+	 * Initialize the geocoder helper.
+	 */
+	init() {
+		this.geocoder = new GeonamesGeocoder();
+	}
 
-    init() {
-      this.geocoder = new GeonamesGeocoder();
-    },
+	/**
+	 * @param {string} mapId id of the map container element
+	 */
+	initMap(mapId) {
+		if (!this.gmaps) {
+			return;
+		}
+		this.map = new this.gmaps.Map(document.getElementById(mapId), {
+			center: new this.gmaps.LatLng(this.mapLat, this.mapLng),
+			zoom: this.mapZoom,
+			mapTypeId: this.gmaps.MapTypeId.HYBRID
+		});
+	}
 
-    /**
-     *
-     * @param {String} mapId
-     */
-    initMap: function(mapId) {
-      var mapOptions = {
-        center: new this.gmaps.LatLng(this.mapLat, this.mapLng),
-        zoom: this.mapZoom,
-        mapTypeId: this.gmaps.MapTypeId.HYBRID
-      };
+	/**
+	 * Use coordinates and radius to lookup geonames.
+	 * @param {google.maps.LatLng} latLng
+	 * @return {Promise}
+	 */
+	reverseGeocode(latLng) {
+		const marker = this.addMarker({ position: latLng }, 'throbber');
 
-      this.map = new this.gmaps.Map(byId(mapId), mapOptions);
-    },
+		return this.geocoder.reverseGeocode(latLng)
+			.then(geonames => {
+				marker.setMap(null);	// remove the loading icon
+				return geonames;
+			});
+	}
 
-    /**
-     * Use coordinates and radius to lookup geonames.
-     */
-    reverseGeocode: function(latLng) {
-      let marker;
+	/**
+	 * Display image on map and set its coordinates in the form.
+	 * @param {google.maps.LatLng} latLng
+	 */
+	setImgCoordinates(latLng) {
+		document.getElementById('ImgLat').value = latLng.lat();
+		document.getElementById('ImgLng').value = latLng.lng();
 
-      marker = this.addMarker({ position: latLng }, 'throbber');
+		if (document.getElementById('ImgPreview').src !== '') {
+			this.addMarker({
+				position: latLng,
+				img: document.getElementById('ImgPreview').src
+			}, 'image');
+		}
+	}
 
-      return this.geocoder.reverseGeocode(latLng)
-        .then(geonames => {
-          marker.setMap(null);	// remove the loading icon
-          return geonames;
-        });
-    },
+	clearMarkers() {
+		for (let i = 0, len = this.markers.length; i < len; i++) {
+			this.markers[i].setMap(null);
+		}
+		this.markers = [];
+	}
 
-    /**
-     * Display image on map and set its coordinates in the form.
-     * @param {google.maps.Marker} latLng
-     */
-    setImgCoordinates: function(latLng) {
-      byId('ImgLat').value = latLng.lat();
-      byId('ImgLng').value = latLng.lng();
+	/**
+	 * Jump directly to an address on the map.
+	 * @param {String} address
+	 * @param {Number} zoomLevel
+	 */
+	findAddress(address, zoomLevel) {
+		const geocoder = new this.gmaps.Geocoder();
 
-      // image marker
-      if (byId('ImgPreview').src !== '') {
-        this.addMarker({
-          position: latLng,
-          img: byId('ImgPreview').src
-        }, 'image');
-      }
-    },
+		geocoder.geocode({ address: address }, (results, status) => {
+			if (status === this.gmaps.GeocoderStatus.OK) {
+				this.map.setCenter(results[0].geometry.location);
+				this.addMarker({ position: results[0].geometry.location }, 'crosshair');
+				if (zoomLevel) {
+					this.map.setZoom(zoomLevel);
+				}
+			} else {
+				console.log('Geocode was not successful for the following reason: ' + status);
+			}
+		});
+	}
 
-    clearMarkers: function() {
-      for (var i = 0, len = this.markers.length; i < len; i++) {
-        this.markers[i].setMap(null);
-      }
-    },
+	/**
+	 * Creates and returns a marker of given type.
+	 * Marker types are 'image', 'throbber', and 'crosshair'
+	 * @param {Object} data json
+	 * @param {String} type type of marker to create
+	 * @return {google.maps.Marker}
+	 */
+	createMarker(data, type) {
+		const latLng = data.position || new this.gmaps.LatLng(data.lat, data.lng);
+		let image;
 
-    /**
-     * Jump directly to an address on the map.
-     * @param {String} address
-     * @param {Number} zoomLevel
-     */
-    findAddress: function(address, zoomLevel) {
-      var self = this,
-        geocoder = new this.gmaps.Geocoder();
+		switch (type) {
+			case 'image':
+				image = {
+					anchor: new this.gmaps.Point(-1, 41),
+					scaledSize: new this.gmaps.Size(60, 40),
+					url: data.img
+				};
+				this.addMarker(data, 'crosshair');
+				break;
+			case 'throbber':
+				image = {
+					anchor: new this.gmaps.Point(8, 8),
+					scaledSize: new this.gmaps.Size(16, 16),
+					url: '../dbprivate/layout/images/ajax_loading.gif'
+				};
+				break;
+			case 'crosshair':
+				image = {
+					anchor: new this.gmaps.Point(6, 6),
+					scaledSize: new this.gmaps.Size(13, 13),
+					url: '../dbprivate/layout/images/crosshair.gif'
+				};
+				break;
+		}
 
-      geocoder.geocode({ address: address }, function(results, status) {
-        if (status === self.gmaps.GeocoderStatus.OK) {
-          self.map.setCenter(results[0].geometry.location);
-          self.addMarker({
-            position: results[0].geometry.location
-          }, 'crosshair');
-          if (zoomLevel) {
-            self.map.setZoom(zoomLevel);
-          }
-          geocoder = null;
-        } else {
-          console.log('Geocode was not successful for the following reason: ' + status);
-          geocoder = null;
-        }
-      });
-    },
+		return new this.gmaps.Marker({
+			icon: image || null,
+			position: latLng,
+			map: data.map || this.map
+		});
+	}
 
-    /**
-     * Creates and returns a marker of given type.
-     * Marker types are 'image', 'throbber', and 'crosshair'
-     * @param {Object} data json
-     * @param {String} type type of marker to create
-     * @return {google.maps.Marker}
-     */
-    createMarker: function(data, type) {
-      var marker,
-        latLng = data.position || new this.gmaps.LatLng(data.lat, data.lng),
-        image;
+	/**
+	 * Adds a marker to the map.
+	 * @param {Object} data json
+	 * @param {String} type type of marker to create
+	 * @return {google.maps.Marker}
+	 */
+	addMarker(data, type) {
+		const marker = this.createMarker(data, type);
 
-      switch (type) {
-        case 'image':
-          image = {
-            anchor: new this.gmaps.Point(-1, 41),
-            scaledSize: new this.gmaps.Size(60, 40),
-            url: data.img
-          };
-          this.addMarker(data, 'crosshair');
-          break;
-        case 'throbber':
-          image = {
-            anchor: new this.gmaps.Point(8, 8),
-            scaledSize: new this.gmaps.Size(16, 16),
-            url: '../dbprivate/layout/images/ajax_loading.gif'
-          };
-          break;
-        case 'crosshair':
-          image = {
-            anchor: new this.gmaps.Point(6, 6),
-            scaledSize: new this.gmaps.Size(13, 13),
-            url: '../dbprivate/layout/images/crosshair.gif'
-          };
-          break;
-      }
-
-      marker = new this.gmaps.Marker({
-        icon: image || null,
-        position: latLng,
-        map: data.map || this.map
-      });
-
-      return marker;
-    },
-
-    /**
-     * Adds an image marker to the map.
-     * Marker types are 'image', 'throbber', and 'crosshair'.
-     * @param {Object} data json
-     * @param {String} type type of marker to create
-     * @return {google.maps.Marker}
-     */
-    addMarker: function(data, type) {
-      var marker = this.createMarker(data, type);
-
-      this.markers.push(marker);
-      return marker;
-    }
-
-  });
-});
+		this.markers.push(marker);
+		return marker;
+	}
+}

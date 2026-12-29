@@ -349,55 +349,144 @@ class Database
     }
 
     /**
-     * Insert new image data from form and from exif data.
+     * Insert new image data.
      *
-     * This method is only called once, when the image is selected by the user for the first time.
-     * @param string $img image file including web root path
-     * @return true|string XML file
+     * Inserts the Images row with folder/name derived from the web path, reads the exif data
+     * and returns the new image id. Returns null if the image is already in the database.
+     * @param string $img image file including web root path, e.g. /dbprivate/images/us002/x.jpg
+     * @return int|null new image id
      */
-    public function insert(string $img): true|string
+    public function insertImage(string $img): ?int
     {
         $imgFolder = str_replace($this->getWebRoot().ltrim($this->getPath('Img'), '/'), '', $img);   // remove web images folder path part
         $imgName = substr($imgFolder, strrpos($imgFolder, '/') + 1);
         $imgFolder = trim(str_replace($imgName, '', $imgFolder), '/');
-        $sql = 'INSERT INTO Images (Id, ImgFolder, ImgName, DateAdded, LastChange)
-			VALUES (NULL, :imgFolder, :imgName,'.time().','.time().')';
-        $this->beginTransaction();
+        $sql = 'SELECT Id FROM Images WHERE ImgFolder = :imgFolder AND ImgName = :imgName';
         $stmt = $this->db->prepare($sql);
         $stmt->bindParam(':imgName', $imgName);
         $stmt->bindParam(':imgFolder', $imgFolder);
         $stmt->execute();
-        $imgId = $this->db->lastInsertId();
-        $imgSrc = $imgFolder.'/'.$imgName;
+        if ($stmt->fetch()) {
+            return null;
+        }
+        $sql = 'INSERT INTO Images (Id, ImgFolder, ImgName, DateAdded, LastChange)
+			VALUES (NULL, :imgFolder, :imgName,'.time().','.time().')';
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':imgName', $imgName);
+        $stmt->bindParam(':imgFolder', $imgFolder);
+        $stmt->execute();
+        $imgId = (int)$this->db->lastInsertId();
         // insert exif data
-        $this->handleExif($imgId, $imgSrc);
+        $this->handleExif($imgId, $imgFolder.'/'.$imgName);
+
+        return $imgId;
+    }
+
+    /**
+     * Load image data as an array for the edit form.
+     * Returns an associative array with keys Id, Themes, Keywords, ScientificNames and Locations.
+     * Each key corresponds with the form data structure (see updateAll()).
+     * Returns null if the image does not exist in the database.
+     * @param int $imgId image id
+     * @return array|null
+     */
+    public function loadImage(int $imgId): ?array
+    {
         $sql = 'SELECT Id, ImgFolder, ImgName, ImgDateManual, ImgTechInfo, FilmTypeId, RatingId,
-			DateAdded, LastChange, ImgDesc,	ImgTitle, Public, DatePublished, ImgDateOriginal, ImgLat, ImgLng, ShowLoc, CountryId
+			DateAdded, LastChange, ImgDesc, ImgTitle, Public, DatePublished,
+			ImgDateOriginal, ImgLat, ImgLng, ShowLoc, CountryId
 			FROM Images WHERE Id = :ImgId';
         $stmt = $this->db->prepare($sql);
         $stmt->bindParam(':ImgId', $imgId);
         $stmt->execute();
-        $this->commit();
-        $strXml = '<?xml version="1.0" encoding="UTF-8"?>';
-        $strXml .= '<HtmlFormData xml:lang="de-CH">';
-        // image data
-        $strXml .= '<Image';
-        foreach ($stmt->fetch() as $key => $val) {
-            // each col in db is attribute of xml element Image
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+        $data = ['Image' => $this->formatImageDates($row)];
+
+        // themes
+        $sql = 'SELECT ThemeId FROM Images_Themes WHERE ImgId = :ImgId';
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':ImgId', $imgId);
+        $stmt->execute();
+        $data['Themes'] = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $data['Themes'][] = ['Id' => (int)$row['ThemeId']];
+        }
+
+        // keywords
+        $sql = 'SELECT NameDe, KeywordId FROM Images_Keywords IK
+			INNER JOIN Keywords ON IK.KeywordId = Keywords.Id
+			WHERE ImgId = :ImgId';
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':ImgId', $imgId);
+        $stmt->execute();
+        $data['Keywords'] = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $data['Keywords'][] = ['Id' => (int)$row['KeywordId'], 'NameDe' => $row['NameDe']];
+        }
+
+        // species
+        $sql = 'SELECT isn.ScientificNameId, isn.SexId,
+                sn.NameDe, sn.NameEn, sn.NameLa,
+                ss.NameEn SexEn, ss.NameDe SexDe
+			FROM Images_ScientificNames isn
+			INNER JOIN ScientificNames sn ON isn.ScientificNameId = sn.Id
+			INNER JOIN Sexes ss ON isn.SexId = ss.Id
+			WHERE ImgId = :ImgId';
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':ImgId', $imgId);
+        $stmt->execute();
+        $data['ScientificNames'] = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $data['ScientificNames'][] = [
+                'Id' => (int)$row['ScientificNameId'],
+                'NameDe' => $row['NameDe'],
+                'NameEn' => $row['NameEn'],
+                'NameLa' => $row['NameLa'],
+                'SexId' => (int)$row['SexId'],
+                'SexText' => $row['SexDe']
+            ];
+        }
+
+        // locations
+        // TODO: find solution to location name might occur twice but in a different country
+        $sql = 'SELECT il.LocationId LocId, l.Name LocName, countryId FROM Images_Locations il
+			INNER JOIN Locations l ON il.LocationId = l.Id
+			INNER JOIN Locations_Countries lc ON l.Id = lc.LocationId
+			WHERE ImgId = :ImgId';
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':ImgId', $imgId);
+        $stmt->execute();
+        $data['Locations'] = ['CountryId' => '', 'items' => []];
+        foreach ($stmt->fetchAll() as $row) {
+            if ($data['Locations']['CountryId'] === '') {
+                $data['Locations']['CountryId'] = (string)$row['CountryId'];
+            }
+            $data['Locations']['items'][] = ['Id' => (int)$row['LocId'], 'Name' => $row['LocName']];
+        }
+
+        return $data;
+    }
+
+    /**
+     * Formats the date columns of an Images row like the old XML form data, e.g. d.m.Y H:i:s.
+     * @param array $row
+     * @return array
+     */
+    private function formatImageDates(array $row): array
+    {
+        foreach ($row as $key => $val) {
             if (str_contains($key, 'Date') && $key !== 'ImgDateManual' && $val !== null && $val !== '') {
-                $strXml .= ' '.$key.'="'.date('d.m.Y H:i:s', $val).'"';
-            } elseif ($key === 'LastChange' && $val !== null && $val !== '') {
-                $strXml .= ' '.$key.'="'.date('d.m.Y H:i:s', $val).'"';
-            } else {
-                $strXml .= ' '.$key.'="'.$val.'"';
+                $row[$key] = date('d.m.Y H:i:s', $val);
+            }
+            elseif ($key === 'LastChange' && $val !== null && $val !== '') {
+                $row[$key] = date('d.m.Y H:i:s', $val);
             }
         }
-        $strXml .= '/>';
-        $strXml .= '</HtmlFormData>';
-        header('Content-Type: text/xml; charset=UTF-8');
-        echo $strXml;
 
-        return true;
+        return $row;
     }
 
     /**
@@ -532,7 +621,8 @@ class Database
                 $sql = 'UPDATE Images SET ImgDateOriginal = :Date WHERE Id = :ImgId';
                 $stmt = $this->db->prepare($sql);
                 $stmt->bindParam(':ImgId', $imgId);
-                $stmt->bindParam(':Date', strtotime($arrExif['DateTimeOriginal']));
+                $date = strtotime($arrExif['DateTimeOriginal']);
+                $stmt->bindParam(':Date', $date);
                 $stmt->execute();
             }
             if ($arrExif['GPSLatitude'] !== '') {
@@ -560,46 +650,49 @@ class Database
     public function mapExif($arrExif): array
     {
         $data = [];
-        $data['ImageWidth'] = $arrExif['XMP']['ImageWidth'] ?? $arrExif['EXIF']['ImageWidth'];    // exif does not report correct image size
-        $data['ImageHeight'] = $arrExif['XMP']['ImageHeight'] ?? $arrExif['EXIF']['ImageHeight'];
-        $data['DateTimeOriginal'] = array_key_exists('DateTimeOriginal', $arrExif['EXIF']) ? $arrExif['EXIF']['DateTimeOriginal'] : '';
-        $data['ExposureTime'] = array_key_exists('ExposureTime', $arrExif['EXIF']) ? $arrExif['EXIF']['ExposureTime'] : '';
-        $data['FNumber'] = array_key_exists('FNumber', $arrExif['EXIF']) ? $arrExif['EXIF']['FNumber'] : '';
-        $data['ISO'] = array_key_exists('ISO', $arrExif['EXIF']) ? $arrExif['EXIF']['ISO'] : '';
-        $data['ExposureProgram'] = array_key_exists('ExposureProgram', $arrExif['EXIF']) ? $arrExif['EXIF']['ExposureProgram'] : '';
-        $data['MeteringMode'] = array_key_exists('MeteringMode', $arrExif['EXIF']) ? $arrExif['EXIF']['MeteringMode'] : '';
-        $data['Flash'] = array_key_exists('Flash', $arrExif['EXIF']) ? $arrExif['EXIF']['Flash'] : '';
-        $data['FocusDistance'] = array_key_exists('FocusDistance', $arrExif['MakerNotes']) ? $arrExif['MakerNotes']['FocusDistance'] : '';
-        if (array_key_exists('GPSPosition', $arrExif['EXIF'])) {
-            $arr = explode(',', $arrExif['EXIF']['GPSPosition']);
+        $exif = $arrExif['EXIF'] ?? [];
+        $makerNotes = $arrExif['MakerNotes'] ?? [];
+        $composite = $arrExif['Composite'] ?? [];
+        $data['ImageWidth'] = $arrExif['XMP']['ImageWidth'] ?? ($exif['ImageWidth'] ?? '');    // exif does not report correct image size
+        $data['ImageHeight'] = $arrExif['XMP']['ImageHeight'] ?? ($exif['ImageHeight'] ?? '');
+        $data['DateTimeOriginal'] = $exif['DateTimeOriginal'] ?? '';
+        $data['ExposureTime'] = $exif['ExposureTime'] ?? '';
+        $data['FNumber'] = $exif['FNumber'] ?? '';
+        $data['ISO'] = $exif['ISO'] ?? '';
+        $data['ExposureProgram'] = $exif['ExposureProgram'] ?? '';
+        $data['MeteringMode'] = $exif['MeteringMode'] ?? '';
+        $data['Flash'] = $exif['Flash'] ?? '';
+        $data['FocusDistance'] = $makerNotes['FocusDistance'] ?? '';
+        if (array_key_exists('GPSPosition', $exif)) {
+            $arr = explode(',', $exif['GPSPosition']);
             $data['GPSLatitude'] = str_replace('+', '', $arr[0]);
             $data['GPSLongitude'] = str_replace('+', '', $arr[1]);
-        } elseif (array_key_exists('GPSLatitude', $arrExif['EXIF'])) {
-            $data['GPSLatitude'] = $arrExif['EXIF']['GPSLatitudeRef'] === 'South' ? abs($arrExif['EXIF']['GPSLatitude']) * -1 : $arrExif['EXIF']['GPSLatitude'];
-            $data['GPSLongitude'] = $arrExif['EXIF']['GPSLongitudeRef'] === 'West' ? abs(
-                    $arrExif['EXIF']['GPSLongitude']
-                ) * -1 : $arrExif['EXIF']['GPSLongitude'];
+        } elseif (array_key_exists('GPSLatitude', $exif)) {
+            $data['GPSLatitude'] = ($exif['GPSLatitudeRef'] ?? '') === 'South' ? abs($exif['GPSLatitude']) * -1 : $exif['GPSLatitude'];
+            $data['GPSLongitude'] = ($exif['GPSLongitudeRef'] ?? '') === 'West' ? abs(
+                    $exif['GPSLongitude']
+                ) * -1 : $exif['GPSLongitude'];
         } else {
             $data['GPSLatitude'] = '';
             $data['GPSLongitude'] = '';
         }
-        $data['GPSAltitude'] = array_key_exists('GPSAltitude', $arrExif['EXIF']) ? $arrExif['EXIF']['GPSAltitude'] : '';
-        $data['GPSAltitudeRef'] = array_key_exists('GPSAltitudeRef', $arrExif['EXIF']) ? $arrExif['EXIF']['GPSAltitudeRef'] : '';
-        $data['VibrationReduction'] = array_key_exists('VibrationReduction', $arrExif['MakerNotes']) ? $arrExif['MakerNotes']['VibrationReduction'] : '';
-        foreach ($arrExif['Files'] as $file) {
+        $data['GPSAltitude'] = $exif['GPSAltitude'] ?? '';
+        $data['GPSAltitudeRef'] = $exif['GPSAltitudeRef'] ?? '';
+        $data['VibrationReduction'] = $makerNotes['VibrationReduction'] ?? '';
+        foreach ($arrExif['Files'] ?? [] as $file) {
             if (strtolower($file['FileType']) !== 'xmp') {
                 $data['FileType'] = $file['FileType'];
                 $data['FileSize'] = $file['FileSize'];
             }
         }
-        $data['Lens'] = array_key_exists('Lens', $arrExif['EXIF']) ? $arrExif['EXIF']['Lens'] : '';
-        $data['LensSpec'] = array_key_exists('LensSpec', $arrExif['EXIF']) ? $arrExif['EXIF']['LensSpec'] : '';
+        $data['Lens'] = $exif['Lens'] ?? '';
+        $data['LensSpec'] = $exif['LensSpec'] ?? '';
         if ($data['LensSpec'] === '') {
-            $data['LensSpec'] = array_key_exists('LensID', $arrExif['Composite']) ? $arrExif['Composite']['LensID'] : '';
+            $data['LensSpec'] = $composite['LensID'] ?? '';
         }
-        $data['FocalLength'] = array_key_exists('FocalLength', $arrExif['EXIF']) ? $arrExif['EXIF']['FocalLength'] : '';
-        $data['Make'] = array_key_exists('Make', $arrExif['EXIF']) ? $arrExif['EXIF']['Make'] : 'Nikon';
-        $data['Model'] = array_key_exists('Model', $arrExif['EXIF']) ? $arrExif['EXIF']['Model'] : 'Nikon SUPER COOLSCAN 5000 ED';
+        $data['FocalLength'] = $exif['FocalLength'] ?? '';
+        $data['Make'] = $exif['Make'] ?? 'Nikon';
+        $data['Model'] = $exif['Model'] ?? 'Nikon SUPER COOLSCAN 5000 ED';
 
         return $data;
     }
@@ -649,212 +742,145 @@ class Database
     }
 
     /**
-     * Edit image data.
-     *
-     * Data is selected from the database and posted back as an xml page.
-     * Response is returned as an XML to the ajax request to fill form fields.
-     * XML attribute names must have the same name as the HTML form field names.
-     *
-     * @param int $ImgId image id
+     * Returns the column names of the Images table.
+     * @return array
      */
-    public function edit(int $ImgId): void
+    private function getImageColumns(): array
     {
-        // TODO: use DOM functions instead of string to create xml
-        $sql = 'SELECT Id, ImgFolder, ImgName, ImgDateManual, ImgTechInfo, FilmTypeId, RatingId,
-			DateAdded, LastChange, ImgDesc, ImgTitle, Public, DatePublished,
-			ImgDateOriginal, ImgLat, ImgLng, ShowLoc, CountryId
-			FROM Images	WHERE Id = :ImgId';
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(':ImgId', $ImgId);
-        $stmt->execute();
-        $strXml = '<?xml version="1.0" encoding="UTF-8"?>';
-        $strXml .= '<HtmlFormData xml:lang="de-CH">';
-        // image data
-        $strXml .= '<Image';
-        foreach ($stmt->fetch() as $key => $val) {
-            // each col in db is attribute of xml element Image
-            if (str_contains($key, 'Date') && $key !== 'ImgDateManual' && $val !== null && $val !== '') {
-                $strXml .= ' '.$key.'="'.date('d.m.Y H:i:s', $val).'"';
-            } elseif ($key === 'LastChange' && $val !== null && $val !== '') {
-                $strXml .= ' '.$key.'="'.date('d.m.Y H:i:s', $val).'"';
-            } else {
-                $strXml .= ' '.$key.'="'.htmlspecialchars($val, ENT_QUOTES, 'UTF-8').'"';
-            }
-        }
-        $strXml .= '/>';
-        // themes
-        $sql = 'SELECT ThemeId FROM Images_Themes WHERE ImgId = :ImgId';
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(':ImgId', $ImgId);
-        $stmt->execute();
-        $strXml .= '<Themes Id="'.$ImgId.'">';
+        $stmt = $this->db->query('PRAGMA table_info(Images)');
+        $cols = [];
         foreach ($stmt->fetchAll() as $row) {
-            $strXml .= '<Theme Id="'.$row['ThemeId'].'"/>';
+            $cols[] = $row['name'];
         }
-        $strXml .= '</Themes>';
-        // keywords
-        $sql = 'SELECT NameDe, KeywordId FROM Images_Keywords IK
-			INNER JOIN Keywords ON IK.KeywordId = Keywords.Id
-			WHERE ImgId = :ImgId';
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(':ImgId', $ImgId);
-        $stmt->execute();
-        $strXml .= '<Keywords Id="'.$ImgId.'">';
-        foreach ($stmt->fetchAll() as $row) {
-            $strXml .= '<Keyword Id="'.$row['KeywordId'].'" NameDe="'.$row['NameDe'].'"/>';
+
+        return $cols;
+    }
+
+    /**
+     * Validates and normalizes image form data submitted as JSON.
+     * Returns null if it does not resemble a form data document.
+     * @param array|null $doc
+     * @return array|null
+     */
+    public function normalizeDoc(?array $doc): ?array
+    {
+        if (!is_array($doc) || !isset($doc['Image']) || !is_array($doc['Image'])) {
+            return null;
         }
-        $strXml .= '</Keywords>';
-        // species
-        $sql = 'SELECT isn.ScientificNameId, isn.SexId,
-                sn.NameDe, sn.NameEn, sn.NameLa, 
-                ss.NameEn SexEn, ss.NameDe SexDe 
-			FROM Images_ScientificNames isn 
-			INNER JOIN ScientificNames sn ON isn.ScientificNameId = sn.Id
-			INNER JOIN Sexes ss ON isn.SexId = ss.Id
-			WHERE ImgId = :ImgId';
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(':ImgId', $ImgId);
-        $stmt->execute();
-        $strXml .= '<ScientificNames Id="'.$ImgId.'">';
-        foreach ($stmt->fetchAll() as $row) {
-            $strXml .= '<ScientificName Id="'.$row['ScientificNameId'].'" NameDe="'.htmlspecialchars($row['NameDe'], ENT_QUOTES, 'UTF-8');
-            $strXml .= '" NameEn="'.htmlspecialchars($row['NameEn'], ENT_QUOTES, 'UTF-8').
-                '" NameLa="'.htmlspecialchars($row['NameLa'], ENT_QUOTES, 'UTF-8').'"';
-            $strXml .= ' SexId="'.$row['SexId'].'" SexText="'.htmlspecialchars($row['SexDe'], ENT_QUOTES, 'UTF-8').'"/>';
-        }
-        $strXml .= '</ScientificNames>';
-        // locations
-        // TODO: find solution to location name might occur twice but in a different country
-        $sql = 'SELECT il.LocationId LocId, l.Name LocName, countryId FROM Images_Locations il
-			INNER JOIN Locations l ON il.LocationId = l.Id
-			INNER JOIN Locations_Countries lc ON l.Id = lc.LocationId
-			WHERE ImgId = :ImgId';
-        // AND countryId = ???§
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(':ImgId', $ImgId);
-        $stmt->execute();
-        $strXml .= '<Locations Id="'.$ImgId;
-        $arrData = $stmt->fetchAll();
-        if (!count($arrData)) {
-            $strXml .= '" CountryId="">';
-        }
-        foreach ($arrData as $row) {
-            if (!isset($countryId)) {
-                $countryId = $row['CountryId'];
-                $strXml .= '" CountryId="'.$countryId.'">';
-            }
-            $strXml .= '<Location Id="'.$row['LocId'].'" Name="'.htmlspecialchars($row['LocName'], ENT_QUOTES, 'UTF-8').'"/>';
-        }
-        $strXml .= '</Locations>';
-        $strXml .= '</HtmlFormData>';
-        header('Content-Type: text/xml; charset=UTF-8');
-        echo $strXml;
+
+        return [
+            'Image' => $doc['Image'],
+            'Themes' => $doc['Themes'] ?? [],
+            'Keywords' => $doc['Keywords'] ?? [],
+            'ScientificNames' => $doc['ScientificNames'] ?? [],
+            'Locations' => $doc['Locations'] ?? ['CountryId' => '', 'items' => []]
+        ];
     }
 
     /**
      * Update image data.
-     * @param string $xmlData
+     * Updates the Images row and the related themes, keywords, scientific names and locations
+     * from the form data document in one transaction and returns the applied data.
+     * @param int $imgId image id
+     * @param array $doc form data (see loadImage())
+     * @return array|null applied data or null if the image does not exist
      */
-    public function updateAll(string $xmlData): void
+    public function updateAll(int $imgId, array $doc): ?array
     {
         // TODO: more generic update
-        // TODO: after UpdateAll send updated data back to browser (like Edit), for ex. LocationId would be updated
-        $xml = new DOMDocument();
-        $xml->loadXML($xmlData);
         $this->beginTransaction();
         // update images
-        $attributes = $xml->getElementsByTagName('Image')->item(0)->attributes;
-        $imgId = $attributes->getNamedItem('Id')->nodeValue;
+        $image = $doc['Image'];
+        $allowedCols = $this->getImageColumns();
         $count = 0;
         $sql = 'UPDATE Images SET';
-        foreach ($attributes as $attr) {
-            $sql .= ' '.$this->escapeString($attr->nodeName)." = :Val$count,";
-            $count++;
-        }
-        $sql .= ' LastChange='.time().', LicenseId=2';
-        $sql .= ' WHERE Id = :imgId';
-        $stmt = $this->db->prepare($sql);
-        $count = 0;
-        foreach ($attributes as $attr) {
-            if (str_contains($attr->nodeName, 'Date') && $attr->nodeName !== 'ImgDateManual') {
-                if ($attr->nodeValue !== '' && strtotime($attr->nodeValue)) {
-                    $stmt->bindParam(":Val$count", strtotime($attr->nodeValue));
+        $params = [];
+        // columns the form only displays: the backend manages these
+        $readOnlyCols = ['Id', 'ImgFolder', 'ImgName', 'DateAdded', 'LastChange'];
+        foreach ($image as $col => $val) {
+            if (!in_array($col, $allowedCols, true) || in_array($col, $readOnlyCols, true)) {
+                continue;
+            }
+            $sql .= " $col = :Val$count,";
+            if (str_contains($col, 'Date') && $col !== 'ImgDateManual') {
+                if (is_string($val) && $val !== '' && ($time = strtotime($val)) !== false) {
+                    $params[":Val$count"] = $time;
                 }
-            } else {
-                $stmt->bindParam(":Val$count", $attr->nodeValue);
+                else {
+                    $params[":Val$count"] = $val;
+                }
+            }
+            else {
+                $params[":Val$count"] = $val;
             }
             $count++;
         }
-        $stmt->bindParam(':imgId', $imgId);
-        $stmt->execute();
-        $sql = 'UPDATE Images SET LastChange = '.time().' WHERE Id = :imgId';
+        $sql .= ' LastChange = '.time().', LicenseId = 2 WHERE Id = :imgId';
         $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(':imgId', $imgId);
+        foreach ($params as $key => $val) {
+            $stmt->bindValue($key, $val);
+        }
+        $stmt->bindValue(':imgId', $imgId);
         $stmt->execute();
         // update images_keywords
         $sql = 'DELETE FROM Images_Keywords WHERE ImgId = :imgId';   // Delete all first -> add current keywords back. User might have deleted keyword, which would not be transmitted
         $stmt = $this->db->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
-        if ($xml->getElementsByTagName('Keywords')->length > 0) {
-            $el = $xml->getElementsByTagName('Keywords')->item(0);
-            $imgId = $el->getAttribute('Id');
-            $children = $el->childNodes;
-            $sql1 = 'INSERT INTO Images_Keywords (ImgId, KeywordId) VALUES (:imgId, :keywordId)';
-            $stmt1 = $this->db->prepare($sql1);
-            $stmt1->bindParam(':imgId', $imgId);
-            $stmt1->bindParam(':keywordId', $keywordId);
-            $sql2 = 'INSERT INTO Keywords (Id, NameDe) VALUES (NULL, :NameDe)';
-            $stmt2 = $this->db->prepare($sql2);
-            $stmt2->bindParam(':NameDe', $keyword);
-            $sql3 = 'SELECT KeywordId FROM Images_Keywords WHERE ImgId = :imgId AND KeywordId = :keywordId';
-            $stmt3 = $this->db->prepare($sql3);
-            $stmt3->bindParam(':imgId', $imgId);
-            $stmt3->bindParam(':keywordId', $keywordId);
-            $sql4 = 'SELECT Id FROM Keywords WHERE NameDe = :NameDe';
-            $stmt4 = $this->db->prepare($sql4);
-            $stmt4->bindParam(':NameDe', $keyword);
-            /** @var DOMElement[] $children */
-            foreach ($children as $child) {
-                $keywordId = $child->getAttribute('Id');
-                $keyword = $child->getAttribute('NameDe');
-                // 1. Insert into keyword table first if new keyword,e.g no id. and
-                // use (returned) id for table Images_Keywords.
-                // Note: Its possible that there is no id posted, but keyword is already in db -> check name first
-                if ($keywordId === '' || $keywordId === 'null') { // new?
-                    $stmt4->execute();
-                    if ($row = $stmt4->fetch()) {
-                        $keywordId = $row['Id'];
-                    } else {
-                        $stmt2->execute();
-                        $keywordId = $this->db->lastInsertId();
-                    }
-                    $stmt4->closeCursor();
+        $sql1 = 'INSERT INTO Images_Keywords (ImgId, KeywordId) VALUES (:imgId, :keywordId)';
+        $stmt1 = $this->db->prepare($sql1);
+        $sql2 = 'INSERT INTO Keywords (Id, NameDe) VALUES (NULL, :NameDe)';
+        $stmt2 = $this->db->prepare($sql2);
+        $sql3 = 'SELECT KeywordId FROM Images_Keywords WHERE ImgId = :imgId AND KeywordId = :keywordId';
+        $stmt3 = $this->db->prepare($sql3);
+        $sql4 = 'SELECT Id FROM Keywords WHERE NameDe = :NameDe';
+        $stmt4 = $this->db->prepare($sql4);
+        foreach ($doc['Keywords'] as $keyword) {
+            $keywordId = $keyword['Id'] ?? '';
+            $keywordName = $keyword['NameDe'] ?? '';
+            // 1. Insert into keyword table first if new keyword, e.g. no id. and
+            // use (returned) id for table Images_Keywords.
+            // Note: Its possible that there is no id posted, but keyword is already in db -> check name first
+            if ($keywordId === '' || $keywordId === null || $keywordId === 'null') { // new?
+                $stmt4->bindParam(':NameDe', $keywordName);
+                $stmt4->execute();
+                if ($row = $stmt4->fetch()) {
+                    $keywordId = $row['Id'];
                 }
-                // 2. Check if keyword was not inserted previously
-                // because user might have the same keyword twice in the div-list.
-                $stmt3->execute();
-                // 3. Insert keyword id into table Images_Keywords
-                if (!$row = $stmt3->fetch()) {
-                    $stmt3->closeCursor();
-                    $stmt1->execute();
+                else {
+                    $stmt2->bindParam(':NameDe', $keywordName);
+                    $stmt2->execute();
+                    $keywordId = $this->db->lastInsertId();
                 }
+                $stmt4->closeCursor();
+            }
+            // 2. Check if keyword was not inserted previously
+            // because user might have the same keyword twice in the div-list.
+            $stmt3->bindValue(':imgId', $imgId);
+            $stmt3->bindValue(':keywordId', $keywordId);
+            $stmt3->execute();
+            // 3. Insert keyword id into table Images_Keywords
+            if (!$stmt3->fetch()) {
+                $stmt3->closeCursor();
+                $stmt1->bindValue(':imgId', $imgId);
+                $stmt1->bindValue(':keywordId', $keywordId);
+                $stmt1->execute();
+            }
+            else {
+                $stmt3->closeCursor();
             }
         }
         // update images_themes
-        $el = $xml->getElementsByTagName('Themes')->item(0);
         $sql = 'DELETE FROM Images_Themes WHERE ImgId = :imgId';
         $stmt = $this->db->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
-        $children = $el->childNodes;
         $sql = 'INSERT INTO Images_Themes (ImgId, ThemeId) VALUES (:imgId, :themeId)';
         $stmt = $this->db->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->bindParam(':themeId', $themeId);
-        /** @var DOMElement[] $children */
-        foreach ($children as $child) {
-            $themeId = $child->getAttribute('Id');
+        foreach ($doc['Themes'] as $theme) {
+            $themeId = $theme['Id'];
             $stmt->execute();
         }
         // update Images_ScientificNames. Note: not every image has a species.
@@ -862,85 +888,84 @@ class Database
         $stmt = $this->db->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
-        if ($xml->getElementsByTagName('ScientificNames')->length > 0) {
-            $el = $xml->getElementsByTagName('ScientificNames')->item(0);
-            $children = $el->childNodes;
-            $sql = 'INSERT INTO Images_ScientificNames (ImgId, ScientificNameId, SexId) VALUES (:imgId, :speciesId, :sexId)';
-            $stmt = $this->db->prepare($sql);
-            $stmt->bindParam(':imgId', $imgId);
-            $stmt->bindParam(':speciesId', $speciesId);
-            $stmt->bindParam(':sexId', $sexId);
-            foreach ($children as $child) {
-                $speciesId = $child->getAttribute('Id');
-                $sexId = $child->getAttribute('SexId');
-                $stmt->execute();
-            }
-        }
+        $sql = 'INSERT INTO Images_ScientificNames (ImgId, ScientificNameId, SexId) VALUES (:imgId, :speciesId, :sexId)';
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':imgId', $imgId);
+        $stmt->bindParam(':speciesId', $speciesId);
+        $stmt->bindParam(':sexId', $sexId);
+      		$seenSpecies = [];
+      		foreach ($doc['ScientificNames'] as $species) {
+      			$speciesId = $species['Id'] ?? '';
+      			$sexId = $species['SexId'] ?? '';
+      			// skip empty rows and duplicates (unique key ImgId + ScientificNameId)
+      			if ($speciesId === '' || $speciesId === null || isset($seenSpecies[$speciesId])) {
+      				continue;
+      			}
+      			$seenSpecies[$speciesId] = true;
+      			$stmt->execute();
+      		}
         // update locations
         // An image can have several locations. A location name can occur once per country
         // -> enables filtering locations by country
-        // All queries have to be executed singledly, because resulting records are used as input. -> do not put in one transaction
-        // TODO: consequences for multiuser ?
         $sql = 'DELETE FROM Images_Locations WHERE ImgId = :imgId';   // always remove first before setting new locs, maybe user simply wants to remove locs
         $stmt = $this->db->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
-        if ($xml->getElementsByTagName('Locations')->length > 0) {
-            $el = $xml->getElementsByTagName('Locations')->item(0);
-            $countryId = $el->getAttribute('CountryId');
-            $children = $el->childNodes;
-            foreach ($children as $child) {
-                $locationId = $child->getAttribute('Id');
-                // 1. Check if location name is already in table locations, if not, insert it.
-                // Use (returned) id for table Images_Locations and Locations_Countries.
-                if ($locationId === '' || $locationId === 'null') { // new? location from map or input field
-                    $name = $child->getAttribute('Name');
-                    $sql = 'SELECT Id FROM Locations l
+        $locations = $doc['Locations'];
+        $countryId = $locations['CountryId'] ?? '';
+        $locationId = '';
+        foreach ($locations['items'] ?? [] as $location) {
+            $locationId = $location['Id'] ?? '';
+            // 1. Check if location name is already in table locations, if not, insert it.
+            // Use (returned) id for table Images_Locations and Locations_Countries.
+            if ($locationId === '' || $locationId === null || $locationId === 'null') { // new? location from map or input field
+                $name = $location['Name'] ?? '';
+                $sql = 'SELECT Id FROM Locations l
 						INNER JOIN Locations_Countries lc ON lc.LocationId = l.Id
 						WHERE Name = :name AND CountryId = :countryId';
+                $stmt = $this->db->prepare($sql);
+                $stmt->bindParam(':name', $name);
+                $stmt->bindParam(':countryId', $countryId);
+                $stmt->execute();
+                if ($row = $stmt->fetch()) {
+                    $locationId = $row['Id'];
+                }
+                else {
+                    $sql = 'INSERT INTO Locations (Id, Name) VALUES (NULL, :name)';
                     $stmt = $this->db->prepare($sql);
                     $stmt->bindParam(':name', $name);
+                    $stmt->execute();
+                    $locationId = $this->db->lastInsertId();
+                    $sql = 'INSERT INTO Locations_Countries (LocationId, CountryId) VALUES (:locationId, :countryId)';
+                    $stmt = $this->db->prepare($sql);
+                    $stmt->bindParam(':locationId', $locationId);
                     $stmt->bindParam(':countryId', $countryId);
                     $stmt->execute();
-                    if ($row = $stmt->fetch()) {
-                        $locationId = $row['Id'];
-                    } else {
-                        $sql = 'INSERT INTO Locations (Id, Name) VALUES (NULL, :name)';
-                        $stmt = $this->db->prepare($sql);
-                        $stmt->bindParam(':name', $name);
-                        $stmt->execute();
-                        $locationId = $this->db->lastInsertId();
-                        $sql = 'INSERT INTO Locations_Countries (LocationId, CountryId) VALUES (:locationId, :countryId)';
-                        $stmt = $this->db->prepare($sql);
-                        $stmt->bindParam(':locationId', $locationId);
-                        $stmt->bindParam(':countryId', $countryId);
-                        $stmt->execute();
-                    }
                 }
-                // 2. Check if location was not inserted previously into Images_Locations,
-                // because user might have the same location twice in the list.
-                $sql = 'SELECT LocationId FROM Images_Locations WHERE ImgId = :imgId AND LocationId = :locationId';
+            }
+            // 2. Check if location was not inserted previously into Images_Locations,
+            // because user might have the same location twice in the list.
+            $sql = 'SELECT LocationId FROM Images_Locations WHERE ImgId = :imgId AND LocationId = :locationId';
+            $stmt = $this->db->prepare($sql);
+            $stmt->bindParam(':imgId', $imgId);
+            $stmt->bindParam(':locationId', $locationId);
+            $stmt->execute();
+            // 3. Insert location into table Images_Locations
+            if (!$row = $stmt->fetch()) {
+                $sql = 'INSERT INTO Images_Locations (ImgId, LocationId) VALUES (:imgId, :locationId)';
                 $stmt = $this->db->prepare($sql);
                 $stmt->bindParam(':imgId', $imgId);
                 $stmt->bindParam(':locationId', $locationId);
                 $stmt->execute();
-                // 3. Insert location into table Images_Locations
-                if (!$row = $stmt->fetch()) {
-                    $sql = 'INSERT INTO Images_Locations (ImgId, LocationId) VALUES (:imgId, :locationId)';
-                    $stmt = $this->db->prepare($sql);
-                    $stmt->bindParam(':imgId', $imgId);
-                    $stmt->bindParam(':locationId', $locationId);
-                    $stmt->execute();
-                }
             }
         }
-        if ($this->commit()) {
-            echo 'success';
-        } else {
-            print_r($this->db->ErrorInfo());
+        if (!$this->commit()) {
             $this->rollback();
-            echo 'failed';
+
+            return null;
         }
+
+        return $this->loadImage($imgId);
     }
 
     /**
@@ -955,17 +980,20 @@ class Database
     }
 
     /**
-     * Delete image data from database.
-     *
-     * @param integer $imgId image id
+     * Deletes an image record and all its related records. Also deletes the image file if requested.
+     * @param int $imgId image id
      * @param bool $deleteFile also delete the image file (only the jpg)
+     * @return bool
      */
-    public function delete(int $imgId, bool $deleteFile = false): void
+    public function deleteImage(int $imgId, bool $deleteFile = false): bool
     {
+        if (!$this->getImageSrc($imgId)) {
+            return false;
+        }
         if ($deleteFile) {
             $imgSrc = $this->getImageSrc($imgId);
             $file = $_SERVER['DOCUMENT_ROOT'].$this->getPath('Img').'/'.$imgSrc;
-            if (file_exists($file)) {
+            if (is_file($file)) {
                 unlink($file);
             }
         }
@@ -998,20 +1026,21 @@ class Database
         $stmt = $this->db->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
-        if ($this->commit()) {
-            echo 'success';
-        } else {
+        if (!$this->commit()) {
             $this->rollback();
-            echo 'failed';
+
+            return false;
         }
+
+        return true;
     }
 
     /**
      * Returns the image name and folder.
      * @param int $imgId image id
-     * @return string
+     * @return string|null null if the image does not exist
      */
-    public function getImageSrc($imgId): string
+    public function getImageSrc($imgId): ?string
     {
         $sql = 'SELECT ImgFolder, ImgName FROM Images WHERE Id = :imgId';
         $stmt = $this->db->prepare($sql);
@@ -1019,62 +1048,74 @@ class Database
         $stmt->execute();
         $row = $stmt->fetch();
 
-        return $row['ImgFolder'].'/'.$row['ImgName'];
+        return $row ? $row['ImgFolder'].'/'.$row['ImgName'] : null;
     }
 
     /**
-     * Load form field data and output it.
+     * Location list, optionally filtered by country.
+     * @param string|null $countryId
+     * @return array
      */
-    public function loadData(): void
+    public function loadLocations(?string $countryId): array
     {
-        $data = $_POST['FldName'] ?? $_GET['FldName'] ?? '';
-        switch ($data) {
-            case 'Location':
-                $countryId = (isset($_POST['CountryId']) && $_POST['CountryId'] !== '') ? $_POST['CountryId'] : null;
-                $sql = 'SELECT L.Id, L.Name LocName FROM Locations L';
-                if ($countryId !== null) {
-                    $sql .= ' LEFT JOIN Locations_Countries LC ON L.Id = LC.LocationId
-					WHERE CountryId = :countryId';
-                }
-                $sql .= ' ORDER BY Name ASC';
-                $stmt = $this->db->prepare($sql);
-                if ($countryId !== null) {
-                    $stmt->bindParam(':countryId', $countryId);
-                }
-                $stmt->execute();
-                while ($row = $stmt->fetch()) {
-                    echo '<option value="'.$row['Id'].'">'.$row['LocName'].'</option>';
-                }
-                break;
-            case 'KeywordName':
-                $query = (isset($_GET['NameDe']) && $_GET['NameDe'] !== '') ? $_GET['NameDe'] : '';
-                $limit = (isset($_GET['count']) && preg_match('/^[0-9]+$/', $_GET['count']) === 1) ? $_GET['count'] : 50;
-                $offset = (isset($_GET['start']) && preg_match('/^[0-9]+$/', $_GET['start']) === 1) ? $_GET['start'] : 0;
-                $sql = "SELECT Id, NameDe FROM Keywords WHERE NameDe LIKE '%'||:query||'%' ORDER BY NameDe ASC LIMIT :limit OFFSET :offset";
-                $stmt = $this->db->prepare($sql);
-                $stmt->bindParam(':query', $query);
-                $stmt->bindParam(':limit', $limit);
-                $stmt->bindParam(':offset', $offset);
-                $stmt->execute();
-                $arr = $stmt->fetchAll();
-                echo json_encode($arr);
-                break;
-            case 'ScientificName':
-                $query = (isset($_POST['Val']) && $_POST['Val'] !== '') ? $_POST['Val'] : '';
-                $colName = (isset($_POST['ColName']) && preg_match('/^\w+$/', $_POST['ColName']) === 1) ? $_POST['ColName'] : 'NameDe';
-                $limit = (isset($_POST['count']) && preg_match('/[0-9]+/', $_POST['count']) !== false) ? $_POST['count'] : 50;
-                $offset = (isset($_POST['start']) && preg_match('/[0-9]+/', $_POST['start']) !== false) ? $_POST['start'] : 0;
-                $sql = "SELECT Id, NameDe, NameEn, NameLa, ThemeId FROM ScientificNames WHERE $colName LIKE '%'||:query||'%' ORDER BY $colName ASC LIMIT :limit OFFSET :offset";
-                $stmt = $this->db->prepare($sql);
-                $stmt->bindParam(':query', $query);
-                $stmt->bindParam(':limit', $limit);
-                $stmt->bindParam(':offset', $offset);
-                $stmt->execute();
-                $arr = $stmt->fetchAll();
-                $arr = ['identifier' => 'Id', 'items' => $arr];
-                echo json_encode($arr);
-                break;
+        $sql = 'SELECT L.Id, L.Name LocName FROM Locations L';
+        if ($countryId !== null && $countryId !== '') {
+            $sql .= ' LEFT JOIN Locations_Countries LC ON L.Id = LC.LocationId WHERE CountryId = :countryId';
         }
+        $sql .= ' ORDER BY Name ASC';
+        $stmt = $this->db->prepare($sql);
+        if ($countryId !== null && $countryId !== '') {
+            $stmt->bindParam(':countryId', $countryId);
+        }
+        $stmt->execute();
+        $arr = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $arr[] = ['Id' => (int)$row['Id'], 'Name' => $row['LocName']];
+        }
+
+        return $arr;
+    }
+
+    /**
+     * Keyword list, filtered by German name.
+     * @param string $query
+     * @param int $limit
+     * @param int $offset
+     * @return array
+     */
+    public function loadKeywords(string $query, int $limit = 50, int $offset = 0): array
+    {
+        $sql = "SELECT Id, NameDe FROM Keywords WHERE NameDe LIKE '%'||:query||'%' ORDER BY NameDe ASC LIMIT :limit OFFSET :offset";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':query', $query);
+        $stmt->bindParam(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindParam(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Scientific name (species) list, filtered by the given name column.
+     * @param string $query
+     * @param string $colName NameDe, NameEn or NameLa
+     * @param int $limit
+     * @param int $offset
+     * @return array
+     */
+    public function loadSpecies(string $query, string $colName = 'NameDe', int $limit = 50, int $offset = 0): array
+    {
+        if (preg_match('/^(NameDe|NameEn|NameLa)$/', $colName) !== 1) {
+            $colName = 'NameDe';
+        }
+        $sql = "SELECT Id, NameDe, NameEn, NameLa, ThemeId FROM ScientificNames WHERE $colName LIKE '%'||:query||'%' ORDER BY $colName ASC LIMIT :limit OFFSET :offset";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(':query', $query);
+        $stmt->bindParam(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindParam(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
     }
 
     /**

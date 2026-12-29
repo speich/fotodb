@@ -1,0 +1,37 @@
+# AGENTS.md — FotoDB
+
+## Runtime / tooling
+
+PHP and Composer are **not installed on the host** (ERITHACUS). They run inside the `frankenphp` Docker container (compose project in `~/Websites/frankenphp`, service `web-dev`).
+
+Run PHP / Composer through the container:
+
+```bash
+docker exec frankenphp php -v
+docker exec frankenphp sh -c 'cd /app/fotodb/website/library && composer ...'
+docker exec frankenphp sh -c 'php -l /app/fotodb/website/scripts/php/controller/dbfunctions.php'
+```
+
+- Container path for this project: `/app/fotodb` (host `~/Websites` is mounted at `/app`).
+- PHP version in the container: 8.5 (composer platform pinned to 8.5 in `website/library/composer.json`).
+  When touching `composer.json` deps: `composer update --lock` fails on `roave/security-advisories` dev-latest (its 2026-07 lock pins php 8.5.14 as forbidden until the next advisory refresh); refresh it with `composer update --lock --ignore-platform-reqs`, then `composer validate` passes.
+- Composer cache/home are in `/tmp` inside the container; auth file read-only from `~/Websites/frankenphp/secrets/auth.json`.
+- App is served by Caddy/FrankenPHP at `https://fotodb.test/dbprivate/default.php` (Caddyfile in `~/Websites/frankenphp`, `tls internal`, published on `127.0.0.111:443`).
+- `php_server` already splits URIs on `.php` into script + `PATH_INFO` (no Caddy config change needed, no `PATH_INFO` env var):
+  `https://fotodb.test/dbprivate/dbfunctions.php/images/12` → `SCRIPT_NAME=/dbprivate/dbfunctions.php`, `PATH_INFO=/images/12` (`$_SERVER['PATH_INFO']`). REST resources are therefore plain path segments after the script name: `/images/12`, `/keywords`, `/publish?folder=...`.
+- Pull `PATH_INFO` with `$ctrl->getResource()` or `$_SERVER['PATH_INFO']`; test with `curl -sk --resolve fotodb.test:443:127.0.0.111 https://fotodb.test/...`.
+- Database: SQLite file `website/example.sqlite`; no MariaDB needed for this app.
+- Do not try to run `php` or `composer` on the host directly.
+
+## Modernization plan
+
+See `.junie/plans/fotodb-modernization.md`.
+
+## Code style
+
+- Always add JSDoc and PHPDoc comments to classes and methods
+
+- use only one return per method (but only if nested ifs can also be avoided)
+
+- use verbs for method names and adjectives for properties
+

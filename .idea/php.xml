@@ -47,12 +47,13 @@
       <path value="$PROJECT_DIR$/website/library/vendor/tsmgeek/exif-tool_php_stayopen" />
       <path value="$PROJECT_DIR$/website/library/vendor/vanderlee/syllable" />
       <path value="$PROJECT_DIR$/website/scripts/php" />
+      <path value="$PROJECT_DIR$/website/library/vendor/nikic/fast-route" />
     </include_path>
   </component>
   <component name="PhpInterpreters">
     <interpreters>
       <interpreter id="c4a4d6ae-7a99-425d-9948-9866117fbaa4" name="developer@192.168.1.52:22 password" home="sshConfig://DATA" auto="false" debugger_id="php.debugger.XDebug">
-        <remote_data INTERPRETER_PATH="/usr/bin/php" HELPERS_PATH="/home/developer/.phpstorm_helpers" VALID="true" RUN_AS_ROOT_VIA_SUDO="false" SSH_CONFIG_ID="e3441382-b435-42cb-85d4-502836b9b1e2" SSH_CONFIG_NAME="developer@192.168.1.52:22 password" SSH_CREDENTIALS_ID="sshConfig://developer@192.168.1.52:22 password" />
+        <remote_data INTERPRETER_PATH="/usr/bin/php" HELPERS_PATH="/home/developer/.phpstorm_helpers" VALID="true" RUN_AS_ROOT_VIA_SUDO="false" SSH_CONFIG_ID="e3441382-b435-42cb-85d4-502836b9b1e2" SSH_CONFIG_NAME="speichne@speich.net:22 password" SSH_CREDENTIALS_ID="sshConfig://developer@192.168.1.52:22 password" />
       </interpreter>
       <interpreter id="b82d3956-35c5-4310-96e0-4e443b7f24a8" name="web-dev" home="docker-compose://DATA" auto="false" debugger_id="php.debugger.XDebug">
         <remote_data INTERPRETER_PATH="php" HELPERS_PATH="/opt/.phpstorm_helpers" VALID="true" RUN_AS_ROOT_VIA_SUDO="false" DOCKER_ACCOUNT_NAME="Docker ERITHACUS" DOCKER_COMPOSE_SERVICE_NAME="web-dev" DOCKER_REMOTE_PROJECT_PATH="/opt/project">
@@ -201,6 +202,7 @@
       </interpreter>
     </phpInfoCache>
   </component>
+  <component name="PhpProjectSharedConfiguration" php_language_level="8.5" />
   <component name="PhpRuntimeConfiguration">
     <extensions>
       <extension name="Ev" enabled="false" />

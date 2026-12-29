@@ -35,47 +35,51 @@ $speciesSex->setDefaultText(false);
 $speciesSex->setSelected(4);
 ?>
 <!DOCTYPE html>
+<html lang="de">
 <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Foto Database</title>
+    <link type="text/css" rel="stylesheet" href="layout/reset.css">
+    <link type="text/css" rel="stylesheet" href="layout/format.css">
+    <link type="text/css" rel="stylesheet" href="layout/layout.css">
     <link type="text/css" rel="stylesheet" href="layout/application.css">
     <link type="text/css" rel="stylesheet" href="layout/explorer.css">
     <link type="text/css" rel="stylesheet" href="layout/form.css">
-    <link rel="stylesheet" href="../library/dojo/dijit/themes/tundra/tundra.css">
-    <link rel="stylesheet" href="../library/dojo/dojo/resources/dojo.css">
-    <style type="text/css">
-        #LayoutSplit1 {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-        }
-    </style>
 </head>
 
-<body class="tundra">
+<body>
 <form id="FrmDbFoto">
     <div id="LayoutSplit1">
         <div id="Left1">
             <div id="LayoutSplit3">
-                <div id="ImgExplTop">View<select id="FEType">
-                        <option value="File" selected="selected">file explorer</option>
-                        <option value="Image">image explorer</option>
-                        <option value="Details">details</option>
-                    </select><br>
-                    to do<input id="FEFilterNotDone" type="checkbox">
-                    done<input id="FEFilterDone" type="checkbox">
-                    <div id="ImgExplCont">
-                        <div id="ImgExpl"></div>
-                    </div>
-                </div>
+            		<div id="ImgExplTop">
+                                <div class="ExplTopBar">View<select id="FEType">
+                                        <option value="File" selected="selected">file explorer</option>
+                                        <option value="Image">image explorer</option>
+                                        <option value="Details">details</option>
+                                    </select>
+                                    to do<input id="FEFilterNotDone" type="checkbox" checked>
+                                    done<input id="FEFilterDone" type="checkbox" checked>
+                                </div>
+                                <div id="ImgExplCont">
+                                    <div id="ImgExpl"></div>
+                                </div>
+                            </div>
+                <div id="LeftSplitter" class="Splitter horizontal" title="drag to resize, double click to collapse"></div>
                 <div id="PaneLeftExifContent"></div>
             </div>
         </div><!-- End Left1 -->
+        <div id="MainSplitter" class="Splitter vertical" title="drag to resize, double click to collapse"></div>
         <div id="Right1">
 
             <div id="LayoutSplit2">
                 <div id="TabCont">
-                    <div id="Tab1">
+                    <div id="TabBar" class="TabBar">
+                        <a href="#Tab1">Details</a>
+                        <a href="#Tab2">Location</a>
+                    </div>
+                    <div id="Tab1" class="TabPanel">
                         <div id="CanvasImgPreview"><img src="layout/images/spacer.gif" alt="Preview" id="ImgPreview">
                         </div>
                         <label for="ImgFolder">image folder</label>
@@ -92,7 +96,7 @@ $speciesSex->setSelected(4);
                         <label for="LastChange">last changed</label>
                         <input id="LastChange" type="text">
                     </div><!-- End Tab1 -->
-                    <div id="Tab2">
+               					<div id="Tab2" class="TabPanel hidden">
                         <div id="map-container"></div>
                         <label for="MapAddress">find Address</label>
                         <input id="MapAddress" type="text">
@@ -115,9 +119,10 @@ $speciesSex->setSelected(4);
                             <?php echo $location->render(); ?>
                         </div>
                         <div id="Locations" class="ContList"></div>
-                        Show location<input type="checkbox" id="ShowLoc" checked="false">
+                        Show location<input type="checkbox" id="ShowLoc">
                     </div><!-- End Tab2 -->
                 </div><!-- End TabCont -->
+                <div id="RightSplitter" class="Splitter horizontal" title="drag to resize, double click to collapse"></div>
                 <div id="Right2">
                     <div id="DivSpeciesModule">
                         <div style="float: left"><label for="SpeciesSexId">Species sex</label><br>
@@ -138,13 +143,12 @@ $speciesSex->setSelected(4);
                         <div style="float: left;">
                             <label for="Theme">Theme</label><br>
                             <?php echo $theme->render(); ?>
-                            <img src="layout/images/deselect.gif" onclick="d.getElementById('Theme').selectedIndex=-1;"
+                            <img src="layout/images/deselect.gif" id="DeselectTheme"
                                  style="cursor: pointer" alt="deselect icon">
                         </div>
                         <label for="KeywordName">Keyword</label><br>
-                        <select id="KeywordName">
-                            <option></option>
-                        </select>
+                        <input type="text" id="KeywordName" list="KeywordList" autocomplete="off">
+                        <datalist id="KeywordList"></datalist>
                         <div id="Keywords" class="ContList"></div>
                     </div>
                     <label for="FilmTypeId">FilmType</label><br>
@@ -159,10 +163,9 @@ $speciesSex->setSelected(4);
                     </div>
                     <label for="ImgTechInfo">TechInfo</label>
                     <textarea id="ImgTechInfo"></textarea>
-                    <input type="button" id="FncSaveImg" value="save"><a
-                            href="../scripts/php/controller/dbfunctions.php?Fnc=publish">publish</a> <a
-                            id="FncRepublish"
-                            href="../scripts/php/controller/dbfunctions.php?Fnc=republish">republish current folder</a>
+                    <input type="button" id="FncSaveImg" value="save">
+                    <a href="../scripts/php/controller/dbfunctions.php/publish" target="dbfunctions">publish</a>
+                    <a id="FncRepublish" href="../scripts/php/controller/dbfunctions.php/publish" target="dbfunctions">republish current folder</a>
                 </div><!-- End Right2 -->
             </div><!-- End LayoutSplit2 -->
         </div><!-- End Right1 -->
@@ -170,31 +173,15 @@ $speciesSex->setSelected(4);
 </form>
 <script src="../scripts/js/GoogleMapKey.js"></script>
 <script>
-    var dojoConfig = {
-        async: true,
-        locale: 'de',
-        gmapsApiKey: key,
-        baseUrl: '/library',
-        packages: [
-            {name: 'dojo', location: '../library/dojo/dojo'},
-            {name: 'dojox', location: '../library/dojo/dojox'},
-            {name: 'dijit', location: '../library/dojo/dijit'},
-            {name: 'fotodb', location: '/scripts/js'}
-        ]
-    };
+    window.gmapsApiKey = typeof key !== 'undefined' ? key : '';
 </script>
-<script src="../library/dojo/dojo/dojo.js" type="text/javascript"></script>
-<script type="text/javascript">
-require([
-    'fotodb/FotoDb',
-    'dojo/ready'
-], function (FotoDb, ready) {
+<script>(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not be loaded."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key: window.gmapsApiKey, v: "weekly"});
+</script>
+<script type="module">
+    import { FotoDb } from '../scripts/js/FotoDb.js';
 
-    ready(function () {
-        var app = new FotoDb();
-        app.init();
-    });
-});
+    const app = new FotoDb();
+    app.init();
 </script>
 </body>
 </html>
