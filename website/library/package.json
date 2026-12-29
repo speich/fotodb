@@ -1,28 +1,12 @@
 {
   "name": "fotodb",
-  "version": "1.1.0",
+  "description": "Dependencies for the Photo Database",
+  "version": "1.2.0",
   "dependencies": {
-    "dojo": "1.17.3",
-    "dijit": "1.17.3",
-    "dojox": "1.17.3"
-  },
-  "devDependencies": {
-    "esbuild": "0.28.1",
-    "rimraf": "6.1.4"
+    "modern-normalize": "^3.0.1",
+    "typeahead-standalone": "^5.4.0"
   },
   "scripts": {
-    "_dojo:del": "rimraf dojo/dojo",
-    "_dojo:copycss": "esbuild ./node_modules/dojo/resources/*.css --bundle --minify --sourcemap --external:*.css --loader:.png=copy --loader:.gif=copy --outdir=./dojo/dojo/resources",
-    "_dojo:copyjs": "esbuild ./node_modules/dojo/*.js ./node_modules/dojo/**/*.js ./node_modules/dojo/**/**/*.js --platform=node --bundle --minify --sourcemap --external:*.js --format=cjs --outdir=./dojo/dojo",
-    "dojo:build": "npm run _dojo:del && npm run _dojo:copycss && npm run _dojo:copyjs",
-    "_dijit:del": "rimraf dojo/dijit node_modules/dijit/themes/claro/compile.js",
-    "_dijit:copycss": "esbuild ./node_modules/dijit/themes/*.css ./node_modules/dijit/themes/**/*.css ./node_modules/dijit/themes/**/**/*.css --bundle --minify --sourcemap --external:*.css --loader:.png=copy --loader:.gif=copy --outdir=./dojo/dijit/themes && esbuild ./node_modules/dijit/icons/*.css --bundle --minify --sourcemap --external:*.css --loader:.png=copy --loader:.gif=copy --outdir=./dojo/dijit/icons",
-    "_dijit:copyhtml": "esbuild ./node_modules/dijit/templates/*.html ./node_modules/dijit/layout/templates/*.html ./node_modules/dijit/form/templates/*.html --loader:.html=copy --outdir=./dojo/dijit",
-    "_dijit:copyjs": "esbuild ./node_modules/dijit/*.js ./node_modules/dijit/**/*.js ./node_modules/dijit/**/**/*.js ./node_modules/dijit/**/**/**/*.js --platform=node --bundle --minify --sourcemap --external:*.js --format=cjs --outdir=./dojo/dijit",
-    "dijit:build": "npm run _dijit:del && npm run _dijit:copycss && npm run _dijit:copyhtml && npm run _dijit:copyjs",
-    "_dojox:del": "rimraf dojo/dojox",
-    "_dojox:copy": "esbuild ./node_modules/dojox/*.js --platform=node --bundle --minify --sourcemap --external:*.js --format=cjs --outdir=./dojo/dojox & esbuild ./node_modules/dojox/**/*.js --platform=node --bundle --minify --sourcemap --external:*.js --format=cjs --outdir=./dojo/dojox",
-    "dojox:build": "npm run _dojox:del && npm run _dojox:copy",
-    "build": "npm audit fix && npm run dojo:build && npm run dijit:build && npm run dojox:build"
+    "build": "bun run build.js"
   }
 }

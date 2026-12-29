@@ -2,69 +2,141 @@ input, textarea, select {
 	margin: 0 0 0 0; padding: 0 0 0 0; 
 	border: 1px solid rgb(100,100,100);
 	background-color: rgb(223,208,194);
-	width: 180px;
+	width: 11.5rem;
 }
 
-input, textarea {  padding: 1px 1px 1px 1px }
+input, textarea {  padding: 0.06rem 0.06rem 0.06rem 0.06rem }
 
 textarea { font-size: inherit; font-family: inherit; }
 
 label {
-	margin: 0 4px 0 0;
+	margin: 0 0.25rem 0 0;
   text-align: left;
-  width: 140px;
+  width: 9rem;
   float: left;
 }
 
-select[id=FilmTypeId] { width: 400px; }
+select[id=FilmTypeId] { width: 25rem; }
 
-select[id=RatingId] { width: 50px; }
+select[id=RatingId] { width: 3.5rem; }
 
-select[id=ImgDateManual] { width: 100px; }
+select[id=ImgDateManual] { width: 6.5rem; }
 
-select[id^=SpeciesSex] { width: 100px; }
+select[id^=SpeciesSex] { width: 6.5rem; }
 
-input[type=checkbox] { width: 15px; }
+input[type=checkbox] { width: 1rem; }
 
-input[type=button] { width: 50px; background-color: blue; color: white}
+input[type=button] { width: 3.5rem; background-color: blue; color: white}
+
+/* read-only info fields look like plain text */
+input[readonly] {
+	border: none;
+	background-color: transparent;
+}
+
+/* image info in the top right pane: path and dates */
+#ImgInfo {
+	margin-bottom: 0.5rem;
+}
+
+#ImgPath {
+	font-weight: bold;
+	word-break: break-all;
+	margin-bottom: 0.25rem;
+}
+
+.InfoRow {
+	display: flex;
+	gap: 0.25rem;
+	align-items: baseline;
+}
+
+.InfoLabel {
+	min-width: 12rem;
+	color: rgb(100, 100, 100);
+}
 
 .FldSpeciesList {
 	position: absolute;
 	display: none;
 	top: 0; left: 0;
-	height: 200px;
+	height: 12.5rem;
 }
 
 #ImgTitle, #ImgDesc {
-	width: 230px;
+	width: 15rem;
 }
 
 #ImgDesc {
-	height: 80px;
+	height: 5rem;
 }
 
 #DivSpeciesModule { 
-	margin-bottom: 15px;
+	margin-bottom: 1rem;
 }
 
 #DivSpeciesModule label { float: none; }
 
 .ContList {
-	margin: 7px 0 7px 0;
-	padding: 5px 5px 5px 5px;
+	margin: 0.45rem 0 0.45rem 0;
+	padding: 0.3rem 0.3rem 0.3rem 0.3rem;
 	border: 1px solid rgb(100,100,100);
 	overflow: auto;
-	-moz-border-radius: 10px;
+	border-radius: 0.6rem;
 }
 
 .ContList > div {
 	border-bottom: 1px solid grey;
 }
 
-.FldSpeciesFilter, .FldSpeciesList { width: 140px; }
+.FldSpeciesFilter, .FldSpeciesList { width: 100%; box-sizing: border-box; }
 
-#Theme { height: 200px; }
-#Locations { width: 430px; margin: 15px 0 0 15px; height:150px }
-#Location { height: 280px; }
-#Species { width: 515px; height: 160px; }
-#Keywords { width: 220px; height: 160px; }
+#DivSpeciesModule .SpeciesRow {
+	display: flex;
+	gap: 0.4rem;
+	align-items: flex-start;
+	margin-bottom: 0.4rem;
+}
+
+#DivSpeciesModule .SpeciesSex {
+	flex: 0 0 auto;
+	width: min-content;
+}
+
+#DivSpeciesModule .SpeciesSex select {
+	width: auto;
+	min-width: 100%;
+}
+
+#DivSpeciesModule .SpeciesName {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+#DivSpeciesModule .SpeciesName .typeahead-standalone {
+	width: 100%;
+}
+
+#DivSpeciesModule .SpeciesRow label {
+	float: none;
+	width: auto;
+	white-space: nowrap;
+}
+
+#Theme { height: 12.5rem; }
+#Locations { width: 27rem; margin: 1rem 0 0 1rem; height: 9.5rem; }
+#Location { height: 17.5rem; }
+#Species { display: block; width: 100%; height: 10rem; box-sizing: border-box; }
+#Species > div {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 0.4rem;
+	align-items: baseline;
+}
+#Species > div > div {
+	flex: 0 0 auto;
+}
+#Species > div > .remove {
+	margin-left: auto;
+}
+#Keywords { width: 14rem; height: 10rem; }

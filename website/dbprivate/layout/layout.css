@@ -27,8 +27,8 @@ html, body {
 }
 
 #Left1 {
-	width: 320px;
-	min-width: 4px;
+	width: 20rem;
+	min-width: 0.25rem;
 	flex: none;
 	overflow: hidden;
 }
@@ -42,7 +42,7 @@ html, body {
 #ImgExplTop {
 	flex: none;
 	height: 60%;
-	min-height: 4px;
+	min-height: 0.25rem;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -50,7 +50,7 @@ html, body {
 
 .ExplTopBar {
 	flex: none;
-	padding: 2px 3px;
+	padding: 0.125rem 0.2rem;
 }
 
 #ImgExplCont {
@@ -81,22 +81,22 @@ html, body {
 	display: flex;
 	flex-direction: column;
 	height: 55%;
-	min-height: 4px;
+	min-height: 0.25rem;
 	overflow: hidden;
 }
 
 .TabBar {
 	flex: none;
 	display: flex;
-	gap: 2px;
-	padding: 2px 1px 0 2px;
+	gap: 0.125rem;
+	padding: 0.125rem 0.06rem 0 0.125rem;
 }
 
 .TabBar a {
 	border: 1px solid #888;
 	border-bottom: 0;
 	background: #d9cfc3;
-	padding: 3px 10px;
+	padding: 0.2rem 0.6rem;
 	text-decoration: none;
 	color: #333;
 }
@@ -109,7 +109,7 @@ html, body {
 .TabPanel {
 	flex: 1 1 auto;
 	overflow: auto;
-	padding: 6px;
+	padding: 0.4rem;
 	background: #fffdf4;
 	border: 1px solid #888;
 }
@@ -121,7 +121,7 @@ html, body {
 #Right2 {
 	flex: 1 1 auto;
 	overflow: auto;
-	padding: 4px;
+	padding: 0.25rem;
 	min-height: 0;
 }
 
@@ -134,12 +134,12 @@ html, body {
 }
 
 .Splitter.vertical {
-	width: 5px;
+	width: 0.3rem;
 	cursor: col-resize;
 }
 
 .Splitter.horizontal {
-	height: 5px;
+	height: 0.3rem;
 	cursor: row-resize;
 }
 

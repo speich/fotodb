@@ -22,7 +22,7 @@ $q = $db->db->query('SELECT * FROM Themes ORDER BY NameDe ASC');
 $theme = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'Theme');
 $theme->setMultiple();
 $theme->setDefaultText(false);
-$theme->setCssStyle('height: 200px');
+$theme->setCssStyle('height: 12.5rem');
 
 $q = $db->db->query('SELECT * FROM Locations ORDER BY Name ASC');
 $location = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'Location');
@@ -40,7 +40,7 @@ $speciesSex->setSelected(4);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Foto Database</title>
-    <link type="text/css" rel="stylesheet" href="layout/reset.css">
+    <link type="text/css" rel="stylesheet" href="layout/modern-normalize.css">
     <link type="text/css" rel="stylesheet" href="layout/format.css">
     <link type="text/css" rel="stylesheet" href="layout/layout.css">
     <link type="text/css" rel="stylesheet" href="layout/application.css">
@@ -82,19 +82,6 @@ $speciesSex->setSelected(4);
                     <div id="Tab1" class="TabPanel">
                         <div id="CanvasImgPreview"><img src="layout/images/spacer.gif" alt="Preview" id="ImgPreview">
                         </div>
-                        <label for="ImgFolder">image folder</label>
-                        <input name="ImgFolder" id="ImgFolder" type="text">
-                        <label for="ImgName">image name</label>
-                        <input id="ImgName" type="text">
-                        <br>
-                        <label for="ImgDateOriginal">date original (from exif data)</label>
-                        <input id="ImgDateOriginal" type="text">
-                        <br>
-                        <label for="DateAdded">date added</label>
-                        <input id="DateAdded" type="text">
-                        <br>
-                        <label for="LastChange">last changed</label>
-                        <input id="LastChange" type="text">
                     </div><!-- End Tab1 -->
                					<div id="Tab2" class="TabPanel hidden">
                         <div id="map-container"></div>
@@ -124,16 +111,26 @@ $speciesSex->setSelected(4);
                 </div><!-- End TabCont -->
                 <div id="RightSplitter" class="Splitter horizontal" title="drag to resize, double click to collapse"></div>
                 <div id="Right2">
+                    <div id="ImgInfo">
+                        <div id="ImgPath"></div>
+                        <div class="InfoRow"><span class="InfoLabel">date original (from exif data)</span><input id="ImgDateOriginal" type="text" readonly></div>
+                        <div class="InfoRow"><span class="InfoLabel">date added</span><input id="DateAdded" type="text" readonly></div>
+                        <div class="InfoRow"><span class="InfoLabel">last changed</span><input id="LastChange" type="text" readonly></div>
+                        <input name="ImgFolder" id="ImgFolder" type="hidden">
+                        <input id="ImgName" type="hidden">
+                    </div>
                     <div id="DivSpeciesModule">
-                        <div style="float: left"><label for="SpeciesSexId">Species sex</label><br>
-                            <?php echo $speciesSex->render(); ?>
+                        <div class="SpeciesRow">
+                            <div class="SpeciesSex"><label for="SpeciesSexId">Species sex</label><br>
+                                <?php echo $speciesSex->render(); ?>
+                            </div>
+                            <div class="SpeciesName"><label for="SpeciesNameDe">Species name German</label><br>
+                                <input type="text" id="SpeciesNameDe" class="FldSpeciesFilter"></div>
+                            <div class="SpeciesName"><label for="SpeciesNameEn">Species name English</label><br>
+                                <input type="text" id="SpeciesNameEn" class="FldSpeciesFilter"></div>
+                            <div class="SpeciesName"><label for="SpeciesNameLa">Species name Latin</label><br>
+                                <input type="text" id="SpeciesNameLa" class="FldSpeciesFilter"></div>
                         </div>
-                        <div style="float: left"><label for="SpeciesNameDe">Species name German</label><br>
-                            <input type="text" id="SpeciesNameDe" class="FldSpeciesFilter"></div>
-                        <div style="float: left"><label for="SpeciesNameEn">Species name English</label><br>
-                            <input type="text" id="SpeciesNameEn" class="FldSpeciesFilter"></div>
-                        <div><label for="SpeciesNameLa">Species name Latin</label><br>
-                            <input type="text" id="SpeciesNameLa" class="FldSpeciesFilter"></div>
                         <div id="Species" class="ContList"></div>
                     </div>
                     <label for="ImgTitle">image title</label><input id="ImgTitle" type="text">public<input
@@ -157,7 +154,7 @@ $speciesSex->setSelected(4);
                         <label for="ImgDateManual">Date</label><br>
                         <input type="text" id="ImgDateManual" class="FldInputTxt">
                     </div>
-                    <div style="margin-bottom: 5px;">
+                    <div style="margin-bottom: 0.3rem;">
                         <label for="RatingId">Rating</label><br>
                         <?php echo $rating->render(); ?>
                     </div>

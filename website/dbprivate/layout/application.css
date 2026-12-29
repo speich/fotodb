@@ -1,5 +1,5 @@
 
-#CanvasImgPreview { border: 1px solid #aaaaaa; background-color: white; padding: 8px; }
+#CanvasImgPreview { border: 1px solid #aaaaaa; background-color: white; padding: 0.5rem; }
 
 #ImgPreview {
     position: relative;
@@ -37,5 +37,5 @@
 #updateExif { cursor: pointer; }
 
 #map-container {
-    height: calc(100% - 380px);
+    height: calc(100% - 24rem);
 }

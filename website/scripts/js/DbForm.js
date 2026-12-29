@@ -271,6 +271,9 @@ export class DbForm {
 				}
 				else {
 					fld.value = (value === null || value === undefined) ? '' : value;
+					if (name === 'ImgFolder' || name === 'ImgName') {
+						this.fotoDb.updateImgPath();
+					}
 				}
 				break;
 			case 'TEXTAREA':
@@ -346,7 +349,7 @@ export class DbForm {
 					// newly inserted image: remember its id and mark it in the explorer
 					img.id = id;
 					this.setCurImgId(id);
-					this.fotoDb.setCurImgId(id);
+					this.fotoDb.curImgId = id;
 					this.fotoDb.current.id = id;
 					this.fotoDb.markAdded(img);
 					window.history.pushState(null, null, '#' + id);

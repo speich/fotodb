@@ -3,7 +3,7 @@ import { Splitter } from './Splitter.js';
 import { DbForm } from './DbForm.js';
 import { GoogleMap } from './GoogleMap.js';
 import { TabNav } from './TabNav.js';
-import typeahead from 'https://unpkg.com/typeahead-standalone@5.4.0/dist/typeahead-standalone.es.mjs';
+import typeahead from '../../dbprivate/layout/Typeahead.js';
 
 /**
  * Main application class for FotoDB.
@@ -202,6 +202,7 @@ export class FotoDb {
 			this.loadExif(img.src);
 			document.getElementById('ImgFolder').value = this.folderFromSrc(img.src);
 			document.getElementById('ImgName').value = this.nameFromSrc(img.src);
+			this.updateImgPath();
 		}
 	}
 
@@ -255,11 +256,28 @@ export class FotoDb {
 				.then(data => {
 					if (this.exifAbort === ctrl) { this.exifAbort = null; }
 					this.renderExif(data, panel);
+					this.setDateOriginalFromExif(data);
 				})
 				.catch(error => {
 					if (error.name !== 'AbortError') { console.log(error); }
 				});
 		}, 500);
+	}
+
+	/**
+	 * Show the exif DateTimeOriginal in the date original field if it is still empty
+	 * (for images not yet in the database).
+	 * @param {object|null} data
+	 */
+	setDateOriginalFromExif(data) {
+		const fld = document.getElementById('ImgDateOriginal');
+		if (!fld || fld.value !== '' || !data || !data.EXIF) { return; }
+		const raw = data.EXIF.DateTimeOriginal || data.EXIF.CreateDate || '';
+		// exif format: "2026:02:13 16:19:28" -> display format "13.02.2026 16:19:28"
+		const m = raw.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}:\d{2})/);
+		if (m) {
+			fld.value = m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4];
+		}
 	}
 
 	/**
@@ -341,6 +359,19 @@ export class FotoDb {
 		this.removeLocationElements();
 		this.clearKeyword();
 		this.removeSpeciesElements();
+		this.updateImgPath();
+	}
+
+	/**
+	 * Show the image folder/name as text in the info block above the form.
+	 */
+	updateImgPath() {
+		const el = document.getElementById('ImgPath');
+		if (!el) { return; }
+		const folder = document.getElementById('ImgFolder');
+		const name = document.getElementById('ImgName');
+		const path = [folder ? folder.value : '', name ? name.value : ''].filter(v => v !== '').join('/');
+		el.textContent = path;
 	}
 
 	initFormEvents() {
