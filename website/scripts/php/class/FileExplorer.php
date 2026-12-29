@@ -251,10 +251,7 @@ class FileExplorer {
 						// image file is already in db
 						echo ' class="MarkDone"';
 						// remove from array -> remaining items are not in file system
-		//				unset($arrDbImg[$File['DbImg']]);
-					}
-					else {
-						echo ' class="MarkOpen"';
+			//				unset($arrDbImg[$File['DbImg']]);
 					}
 					echo '><img src="'.$File['Path'].$File['Name'].'"';
 					if (array_key_exists($File['DbImg'], $arrDbImg)) {

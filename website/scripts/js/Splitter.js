@@ -38,6 +38,8 @@ export class Splitter {
 		window.addEventListener('mouseup', () => { this.endDrag(); }, false);
 		this.handle.addEventListener('dblclick', () => { this.close(); }, false);
 		this.origX = this.leftEl.style.width || this.leftEl.style.height || '';
+		// true if the resized element follows the handle in DOM order (e.g. panel to the right)
+		this.reversed = !!(this.handle.compareDocumentPosition(this.leftEl) & Node.DOCUMENT_POSITION_FOLLOWING);
 	}
 
 	/**
@@ -47,7 +49,7 @@ export class Splitter {
 	drag(e) {
 		const pos = this.vertical ? e.clientY : e.clientX;
 		const dif = pos - this.lastX;
-		let newSize = (this.vertical ? this.leftEl.offsetHeight : this.leftEl.offsetWidth) + dif;
+		let newSize = (this.vertical ? this.leftEl.offsetHeight : this.leftEl.offsetWidth) + (this.reversed ? -dif : dif);
 		if (newSize < 50) {
 			newSize = 50;
 		}

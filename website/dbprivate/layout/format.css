@@ -1,18 +1,87 @@
-body {
-	height: 100%;
-	margin: 1rem;
-	width: 100%;
-	font-family: "DejaVu Sans", sans-serif;
- 	color: #000000;
+@font-face {
+    font-family: 'Open Sans';
+    font-style: normal;
+    font-weight: 400;
+    src: url('fonts/open-sans-v34-latin-regular.woff2') format('woff2');
 }
 
-table {display: table; 	border-collapse: collapse; empty-cells: show;}
-caption {display: table-caption;}
-tr {display: table-row;}
-col {display: table-column;}
-colgroup {display: table-column-group;}
-tbody {display: table-row-group;}
-thead {display: table-header-group;}
-tfoot {display: table-footer-group;}
-td {display: table-cell;}
-th {display: table-cell;}
+:root {
+    --font-default: 1.4rem;
+	--font-small: 85%;
+}
+
+html {
+    font-size: 62.5%;
+
+    @media screen and (min-width: 768px), print {
+        font-size: 65%;
+    }
+
+    @media screen and (min-width: 1024px), print {
+        font-size: 70%;
+    }
+
+    @media screen and (min-width: 2540px), print {
+        font-size: 75%;
+    }
+}
+
+body {
+    height: 100%;
+    margin: 0;
+    width: 100%;
+    overflow: hidden;
+    font-family: 'Open Sans';
+    font-size: var(--font-default);
+    color: #000000;
+}
+
+h1 {
+    font-weight: 600;
+}
+
+table {
+    display: table;
+    border-collapse: collapse;
+    empty-cells: show;
+}
+
+caption {
+    display: table-caption;
+}
+
+tr {
+    display: table-row;
+}
+
+col {
+    display: table-column;
+}
+
+colgroup {
+    display: table-column-group;
+}
+
+tbody {
+    display: table-row-group;
+}
+
+thead {
+    display: table-header-group;
+}
+
+tfoot {
+    display: table-footer-group;
+}
+
+td {
+    display: table-cell;
+}
+
+th {
+    display: table-cell;
+}
+
+.txtSmall {
+	font-size: var(--font-small);
+}

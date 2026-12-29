@@ -1,4 +1,4 @@
-#ImgExplTop {
+#PanelExplorer {
 	overflow: auto;
 }
 
@@ -16,8 +16,7 @@
 }
 
 .FileExplorer img {
-	width: 5rem;
-	border: 1px solid grey;
+	width: 8rem;
 }
 
 .FileExplorer a { text-decoration: none; }
@@ -27,10 +26,23 @@
 	background-color: #00aaff;
 }
 
-.MarkDone {
-	background-color: green;
+td.MarkDone {
+	position: relative;
+	padding-right: 1rem;
 }
-	 
+
+/* green dot top-left of the thumbnail cell for images already in the database */
+.MarkDone::after {
+	content: '';
+	position: absolute;
+	top: 0.35rem;
+	right: -0.1rem;
+	width: 0.7rem;
+	height: 0.7rem;
+	border-radius: 50%;
+	background-color: limegreen;
+}
+
 .MarkOpen {
 	background-color: inherit;
 }

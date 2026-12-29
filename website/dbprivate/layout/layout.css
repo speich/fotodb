@@ -1,9 +1,9 @@
 /* Page layout: flex split panels and tab bar.
 
    Splitter structure:
-     #LayoutSplit1 (row): #Left1 | #MainSplitter | #Right1
-     #Left1  -> #LayoutSplit3 (column): #ImgExplTop | #LeftSplitter | #PaneLeftExifContent
-     #Right1 -> #LayoutSplit2 (column): #TabCont | #RightSplitter | #Right2
+     #LayoutSplit1 (row): #Left1 | #MainSplitter | #Right1 | #RightSplitter | #PanelData
+     #Left1  -> #LayoutSplit3 (column): #PanelExplorer | #LeftSplitter | #PanelExif
+     #Right1 -> #PanelTabs
    The Splitter class resizes the element before the handle (width or height).
 */
 
@@ -12,7 +12,6 @@
 html, body {
 	height: 100%;
 }
-
 
 #FrmDbFoto {
 	height: 100%;
@@ -27,8 +26,8 @@ html, body {
 }
 
 #Left1 {
-	width: 20rem;
-	min-width: 0.25rem;
+	width: 30rem;
+	min-width: 5rem;
 	flex: none;
 	overflow: hidden;
 }
@@ -39,13 +38,15 @@ html, body {
 	height: 100%;
 }
 
-#ImgExplTop {
+#PanelExplorer {
 	flex: none;
 	height: 60%;
 	min-height: 0.25rem;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
+	padding: 0.25rem;
+	box-sizing: border-box;
 }
 
 .ExplTopBar {
@@ -58,29 +59,56 @@ html, body {
 	overflow: auto;
 }
 
-#PaneLeftExifContent {
+#PanelExif {
 	flex: 1 1 auto;
 	overflow: auto;
 	min-height: 0;
+	padding: 0.25rem;
+	box-sizing: border-box;
+}
+
+/* exif data: sections with headings, label and value columns */
+.ExifCont {
+}
+
+.ExifSection {
+	margin-bottom: 0.5rem;
+}
+
+.ExifSection h3 {
+	margin: 0 0 0.15rem 0;
+	font-size: 1rem;
+	border-bottom: 1px solid #aaa;
+}
+
+.ExifSection table {
+	width: 100%;
+	table-layout: fixed;
+}
+
+.ExifSection td {
+	padding: 0 0.3rem 0.1rem 0;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+}
+
+.ExifSection td:first-child {
+	color: rgb(100, 100, 100);
+	width: 40%;
 }
 
 #Right1 {
 	flex: 1 1 auto;
 	min-width: 0;
 	overflow: hidden;
-}
-
-#LayoutSplit2 {
 	display: flex;
 	flex-direction: column;
-	height: 100%;
 }
 
-#TabCont {
-	flex: none;
+#PanelTabs {
+	flex: 1 1 auto;
 	display: flex;
 	flex-direction: column;
-	height: 55%;
 	min-height: 0.25rem;
 	overflow: hidden;
 }
@@ -118,11 +146,14 @@ html, body {
 	display: none;
 }
 
-#Right2 {
-	flex: 1 1 auto;
+#PanelData {
+	flex: none;
+	width: 50rem;
+	min-width: 10rem;
 	overflow: auto;
 	padding: 0.25rem;
-	min-height: 0;
+	height: 100%;
+	box-sizing: border-box;
 }
 
 /* splitter handles */

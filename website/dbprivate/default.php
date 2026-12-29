@@ -53,7 +53,7 @@ $speciesSex->setSelected(4);
     <div id="LayoutSplit1">
         <div id="Left1">
             <div id="LayoutSplit3">
-            		<div id="ImgExplTop">
+            		<div id="PanelExplorer">
                                 <div class="ExplTopBar">View<select id="FEType">
                                         <option value="File" selected="selected">file explorer</option>
                                         <option value="Image">image explorer</option>
@@ -63,18 +63,16 @@ $speciesSex->setSelected(4);
                                     done<input id="FEFilterDone" type="checkbox" checked>
                                 </div>
                                 <div id="ImgExplCont">
-                                    <div id="ImgExpl"></div>
+                                    <div id="ImgExpl" class="txtSmall"></div>
                                 </div>
                             </div>
                 <div id="LeftSplitter" class="Splitter horizontal" title="drag to resize, double click to collapse"></div>
-                <div id="PaneLeftExifContent"></div>
+                <div id="PanelExif" class="txtSmall"></div>
             </div>
         </div><!-- End Left1 -->
         <div id="MainSplitter" class="Splitter vertical" title="drag to resize, double click to collapse"></div>
         <div id="Right1">
-
-            <div id="LayoutSplit2">
-                <div id="TabCont">
+            <div id="PanelTabs">
                     <div id="TabBar" class="TabBar">
                         <a href="#Tab1">Details</a>
                         <a href="#Tab2">Location</a>
@@ -108,9 +106,10 @@ $speciesSex->setSelected(4);
                         <div id="Locations" class="ContList"></div>
                         Show location<input type="checkbox" id="ShowLoc">
                     </div><!-- End Tab2 -->
-                </div><!-- End TabCont -->
-                <div id="RightSplitter" class="Splitter horizontal" title="drag to resize, double click to collapse"></div>
-                <div id="Right2">
+                </div><!-- End PanelTabs -->
+                </div><!-- End Right1 -->
+                <div id="RightSplitter" class="Splitter vertical" title="drag to resize, double click to collapse"></div>
+                <div id="PanelData">
                     <div id="ImgInfo">
                         <div id="ImgPath"></div>
                         <div class="InfoRow"><span class="InfoLabel">date original (from exif data)</span><input id="ImgDateOriginal" type="text" readonly></div>
@@ -163,9 +162,7 @@ $speciesSex->setSelected(4);
                     <input type="button" id="FncSaveImg" value="save">
                     <a href="../scripts/php/controller/dbfunctions.php/publish" target="dbfunctions">publish</a>
                     <a id="FncRepublish" href="../scripts/php/controller/dbfunctions.php/publish" target="dbfunctions">republish current folder</a>
-                </div><!-- End Right2 -->
-            </div><!-- End LayoutSplit2 -->
-        </div><!-- End Right1 -->
+                </div><!-- End PanelData -->
     </div><!-- End LayoutSplit1 -->
 </form>
 <script src="../scripts/js/GoogleMapKey.js"></script>

@@ -5,6 +5,7 @@
     position: relative;
     width: -moz-available;
     width: available;
+    object-fit: contain;
 }
 
 .ImgFullScreen {

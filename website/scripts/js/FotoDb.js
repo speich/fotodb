@@ -60,7 +60,7 @@ export class FotoDb {
 
 		this.tabContainer = new TabNav();
 		this.tabContainer.onChange = id => this.tabChanged(id);
-		this.tabContainer.init('TabCont');
+		this.tabContainer.init('PanelTabs');
 
 		this.initSplitters();
 		this.initExplorers();
@@ -100,9 +100,9 @@ export class FotoDb {
 		const main = new Splitter();
 		main.init(document.getElementById('MainSplitter'), document.getElementById('Left1'), document.getElementById('Right1'));
 		const left = new Splitter();
-		left.init(document.getElementById('LeftSplitter'), document.getElementById('ImgExplTop'), document.getElementById('PaneLeftExifContent'), true);
+		left.init(document.getElementById('LeftSplitter'), document.getElementById('PanelExplorer'), document.getElementById('PanelExif'), true);
 		const right = new Splitter();
-		right.init(document.getElementById('RightSplitter'), document.getElementById('TabCont'), document.getElementById('Right2'), true);
+		right.init(document.getElementById('RightSplitter'), document.getElementById('PanelData'), document.getElementById('PanelTabs'));
 	}
 
 	initExplorers() {
@@ -247,7 +247,7 @@ export class FotoDb {
 			this.exifAbort = null;
 		}
 		const path = new URL(imgSrc, window.location.href).pathname.replace('/dbprivate/images', '');
-		const panel = document.getElementById('PaneLeftExifContent');
+		const panel = document.getElementById('PanelExif');
 		this.exifTimer = setTimeout(() => {
 			const ctrl = new AbortController();
 			this.exifAbort = ctrl;
@@ -281,24 +281,22 @@ export class FotoDb {
 	}
 
 	/**
-	 * Render exif data groups as a table.
+	 * Render exif data groups as two columns of sections, each with a heading.
 	 * @param {object|null} data
 	 * @param {HTMLElement} panel
 	 */
 	renderExif(data, panel) {
 		panel.innerHTML = '';
 		if (data) {
-			const tbl = document.createElement('table');
-			const h = document.createElement('tr');
-			h.appendChild(document.createElement('th')).textContent = 'Exif data';
-			tbl.appendChild(h);
-
+			const cont = document.createElement('div');
+			cont.className = 'ExifCont';
 			Object.keys(data).forEach(group => {
-				const tr = document.createElement('tr');
-				const th = document.createElement('th');
-				th.textContent = group;
-				tr.appendChild(th);
-				tbl.appendChild(tr);
+				const sec = document.createElement('div');
+				sec.className = 'ExifSection';
+				const h = document.createElement('h3');
+				h.textContent = group;
+				sec.appendChild(h);
+				const tbl = document.createElement('table');
 				const val = data[group];
 				if (Array.isArray(val)) {
 					val.forEach(v => {
@@ -310,12 +308,15 @@ export class FotoDb {
 				else if (val && typeof val === 'object') {
 					Object.keys(val).forEach(k => {
 						const row = document.createElement('tr');
-						row.appendChild(document.createElement('td')).textContent = k + ': ' + val[k];
+						row.appendChild(document.createElement('td')).textContent = k;
+						row.appendChild(document.createElement('td')).textContent = String(val[k]);
 						tbl.appendChild(row);
 					});
 				}
+				sec.appendChild(tbl);
+				cont.appendChild(sec);
 			});
-			panel.appendChild(tbl);
+			panel.appendChild(cont);
 		}
 		const update = document.createElement('div');
 		update.id = 'updateExif';
