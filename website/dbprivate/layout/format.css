@@ -8,6 +8,8 @@
 :root {
     --font-default: 1.4rem;
 	--font-small: 85%;
+    --green-accent: limegreen;
+    --red-accent: red;
 }
 
 html {

@@ -1,57 +1,71 @@
 #PanelExplorer {
-	overflow: auto;
+    overflow: auto;
+}
+
+.FileExplorer {
+    width: 100%;
 }
 
 .FileExplorer tr {
-	cursor: pointer;
+    cursor: pointer;
 }
 
 .FileExplorer td {
-	padding: 0.25rem;
-	vertical-align: top;
+    padding: 0.25rem;
+    vertical-align: top;
+}
+
+.FileExplorer td:nth-child(1) {
+    width: min-content;
 }
 
 .FileExplorer td:nth-child(2) {
-	text-align: right;
+    text-align: right;
+    width: 100%;
 }
 
 .FileExplorer img {
-	width: 8rem;
+    width: 8rem;
 }
 
-.FileExplorer a { text-decoration: none; }
+.FileExplorer a {
+    text-decoration: none;
+}
 
 
 .FileExplorer .selected {
-	background-color: #00aaff;
+    background-color: #00aaff;
 }
 
-td.MarkDone {
-	position: relative;
-	padding-right: 1rem;
+.MarkDone, .MarkOpen {
+    position: relative;
+    padding-right: 1rem;
 }
 
 /* green dot top-left of the thumbnail cell for images already in the database */
-.MarkDone::after {
-	content: '';
-	position: absolute;
-	top: 0.35rem;
-	right: -0.1rem;
-	width: 0.7rem;
-	height: 0.7rem;
-	border-radius: 50%;
-	background-color: limegreen;
+.MarkDone::after, .MarkOpen::after {
+    content: '';
+    position: absolute;
+    top: 0.35rem;
+    right: -0.8rem;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
 }
 
-.MarkOpen {
-	background-color: inherit;
+.MarkDone::after {
+    background-color: var(--green-accent);
+}
+
+.MarkOpen::after {
+    background-color: var(--red-accent);
 }
 
 .exifData th[scope="row"] {
     text-align: left;
     color: #aaa;
-	min-width: 12em;
-	overflow-wrap: anywhere;
+    min-width: 12em;
+    overflow-wrap: anywhere;
 }
 
 .exifData th[scope="rowgroup"] {
