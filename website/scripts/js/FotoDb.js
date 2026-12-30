@@ -260,7 +260,7 @@ export class FotoDb {
 		const fld = document.getElementById('ImgDateOriginal');
 		if (!fld || fld.value !== '' || !data || !data.EXIF) { return; }
 		const raw = data.EXIF.DateTimeOriginal || data.EXIF.CreateDate || '';
-		// exif format: "2026:02:13 16:19:28" -> display format "13.02.2026 16:19:28"
+		// exif format: "2026:02:13 16:19:28" -> display format "13.02.2026 16:19"
 		const m = raw.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}:\d{2})/);
 		if (m) {
 			fld.value = m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4];

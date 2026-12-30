@@ -63,23 +63,23 @@ export class Explorer {
 	/**
 	 * Render the listing returned by the backend.
 	 *
-	 * @param {object} data {Current, Items: [{Name, Type, Path, Size, img: {Id, ImgTitle}, state}]}
+	 * @param {object} data {current, items: [{name, type, path, size, img: {id, imgTitle}, state}]}
 	 */
 	displayFiles(data) {
-		this.dir = data.Current;
+		this.dir = data.current;
 		this.parEl.replaceChildren();
-		if (!data.Items || !data.Items.length) {
+		if (!data.items || !data.items.length) {
 			return;
 		}
 		if (this.type === 'File') {
 			const table = document.createElement('table');
 			table.className = 'FileExplorer';
-			data.Items.forEach(item => {
+			data.items.forEach(item => {
 				const tr = document.createElement('tr');
-				if (item.Type === 'Dir') {
+				if (item.type === 'Dir') {
 					tr.className = 'dir';
 					const a = document.createElement('a');
-					a.href = item.Path + (item.Name === '..' ? '' : item.Name + '/');
+					a.href = item.path + (item.name === '..' ? '' : item.name + '/');
 					a.addEventListener('click', e => {
 						e.preventDefault();
 						this.loadFiles(a.getAttribute('href'));
@@ -88,31 +88,31 @@ export class Explorer {
 					const folderImg = document.createElement('img');
 					folderImg.src = 'layout/images/folder.gif';
 					folderImg.style.width = 'inherit';
-					a.append(folderImg, item.Name);
+					a.append(folderImg, item.name);
 					const td = document.createElement('td');
 					td.append(a);
 					tr.append(td, document.createElement('td'));
 				}
 				else {
 					const img = document.createElement('img');
-					img.src = (item.state === 'missing' ? 'layout/images/missing.gif' : item.Path + item.Name);
-					if (item.img.Id) {
-						img.dataset.id = item.img.Id;
+					img.src = (item.state === 'missing' ? 'layout/images/missing.gif' : item.path + item.name);
+					if (item.img.id) {
+						img.dataset.id = item.img.id;
 					}
 					const td = document.createElement('td');
 					td.className = item.state === 'done' ? 'MarkDone' : (item.state === 'missing' ? 'MarkMissing' : 'MarkOpen');
 					td.append(img);
 					const td2 = document.createElement('td');
 					const caption = [];
-					if (item.img.ImgTitle) {
-						caption.push(item.img.ImgTitle, document.createElement('br'));
+					if (item.img.imgTitle) {
+						caption.push(item.img.imgTitle, document.createElement('br'));
 					}
-					caption.push(item.Name);
-					if (item.Size) {
-						caption.push(document.createElement('br'), item.Size);
+					caption.push(item.name);
+					if (item.size) {
+						caption.push(document.createElement('br'), item.size);
 					}
-					if (item.img.Id) {
-						caption.push(document.createElement('br'), 'ID ' + item.img.Id);
+					if (item.img.id) {
+						caption.push(document.createElement('br'), 'ID ' + item.img.id);
 					}
 					td2.append(...caption);
 					tr.append(td, td2);
@@ -124,19 +124,19 @@ export class Explorer {
 		else {
 			const div = document.createElement('div');
 			div.className = 'ImgExplorer';
-			div.append(data.Current);
-			data.Items.forEach(item => {
-				if (item.Type === 'Dir') {
+			div.append(data.current);
+			data.items.forEach(item => {
+				if (item.type === 'Dir') {
 					return;
 				}
 				const el = document.createElement('div');
 				el.className = item.state === 'done' ? 'Done' : 'NotDone';
 				const img = document.createElement('img');
-				img.src = item.Path + item.Name;
-				if (item.img.Id) {
-					img.dataset.id = item.img.Id;
+				img.src = item.path + item.name;
+				if (item.img.id) {
+					img.dataset.id = item.img.id;
 				}
-				el.append(img, document.createElement('br'), item.Name + ' ' + item.Size);
+				el.append(img, document.createElement('br'), item.name + ' ' + item.size);
 				div.append(el);
 			});
 			this.parEl.append(div);

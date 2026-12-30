@@ -30,7 +30,7 @@ if ($type !== null) {
     else {
         $LastDir = $prefs->load('Explorer.LastDir', 1);
         if (is_null($LastDir)) {
-            $path = $fs->GetTopDir();
+            $path = $fs->getTopDir();
         }
         else {
             $path = $LastDir;

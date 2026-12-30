@@ -15,13 +15,13 @@ use function count;
 class ExifService
 {
     /** return only xmp data */
-    public const FETCH_XMP = 1;
+    public const int FETCH_XMP = 1;
 
     /** return only exif data */
-    public const FETCH_EXIF = 2;
+    public const int FETCH_EXIF = 2;
 
     /** return both xmp and exif data */
-    public const FETCH_BOTH = 3;
+    public const int FETCH_BOTH = 3;
 
     private string $exiftool;
 
