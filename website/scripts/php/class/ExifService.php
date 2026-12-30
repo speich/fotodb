@@ -25,7 +25,7 @@ class ExifService
 
     private string $exiftool;
 
-    private string $exiftoolParams = '-c "%+.8f" -g -s2 -j';
+    private string $exiftoolParams = '-c "%+.8f" -g -s2 -j -a'; // -a allow duplicates for entries, otherwise Composite:GPSLatitude would be missing
 
     /**
      * ExifService constructor.

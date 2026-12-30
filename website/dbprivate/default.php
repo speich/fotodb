@@ -86,11 +86,11 @@ $speciesSex->setSelected(4);
                         <label for="MapAddress">find Address</label>
                         <input id="MapAddress" type="text">
                         <input id="MapFindAddress" type="button" value="find">
-                        <div style="float: left;">
+                        <div>
                             <label for="CountryId">Country</label><br>
                             <?php echo $country->render(); ?>
                         </div>
-                        <div style="float: left;">
+                        <div>
                             <label for="ImgLat">latitude</label><br>
                             <input id="ImgLat" type="text">
                         </div>
@@ -98,7 +98,7 @@ $speciesSex->setSelected(4);
                             <label for="ImgLng">longitude</label><br>
                             <input id="ImgLng" type="text">
                         </div>
-                        <div style="float: left">
+                        <div>
                             <label for="LocationName">Ort</label><br>
                             <input type="text" id="LocationName"><br>
                             <?php echo $location->render(); ?>
@@ -136,11 +136,10 @@ $speciesSex->setSelected(4);
                             type="checkbox" id="Public" checked="checked"><br>
                     <label for="ImgDesc">image description</label><textarea id="ImgDesc"></textarea><br>
                     <div>
-                        <div style="float: left;">
+                        <div>
                             <label for="Theme">Theme</label><br>
                             <?php echo $theme->render(); ?>
-                            <img src="layout/images/deselect.gif" id="DeselectTheme"
-                                 style="cursor: pointer" alt="deselect icon">
+                            <img src="layout/images/deselect.gif" id="DeselectTheme" alt="deselect icon">
                         </div>
                         <label for="KeywordName">Keyword</label><br>
                         <input type="text" id="KeywordName" list="KeywordList" autocomplete="off">
@@ -149,11 +148,11 @@ $speciesSex->setSelected(4);
                     </div>
                     <label for="FilmTypeId">FilmType</label><br>
                     <?php echo $filmType->render(); ?>
-                    <div style="float: left">
+                    <div>
                         <label for="ImgDateManual">Date</label><br>
                         <input type="text" id="ImgDateManual" class="FldInputTxt">
                     </div>
-                    <div style="margin-bottom: 0.3rem;">
+                    <div>
                         <label for="RatingId">Rating</label><br>
                         <?php echo $rating->render(); ?>
                     </div>

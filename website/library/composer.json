@@ -49,7 +49,7 @@
   ],
   "config": {
     "platform": {
-      "php": "8.5"
+      "php": "8.5.14"
     },
     "preferred-install": "dist",
     "optimize-autoloader": true

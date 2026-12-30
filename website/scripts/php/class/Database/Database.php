@@ -2,8 +2,6 @@
 
 namespace PhotoDatabase\Database;
 
-use DOMDocument;
-use DOMElement;
 use PDO;
 use Pdo\Sqlite;
 use PhotoDatabase\ExifService;
@@ -11,6 +9,8 @@ use SQLite3;
 use stdClass;
 use function array_key_exists;
 use function count;
+use function in_array;
+use function is_string;
 use function strlen;
 
 
@@ -23,7 +23,7 @@ class Database
 {
     /** @var Sqlite $db db instance of SQLite */
     public Sqlite $db;
-    // paths are always appended to webroot ('/' or a subfolder) and start therefore with a foldername
+    // paths are always appended to webroot ('/' or a subfolder) and start therefore with a folder name
     // and not with a slash, but end with a slash
     protected bool $hasActiveTransaction = false;    // absolute path where image originals are stored*/
     private $folderImageOriginal;    // keep track of open transactions
@@ -334,7 +334,7 @@ class Database
                         
             COMMIT;';
         $this->db->exec($sql);
-        print_r($this->db->errorInfo());
+        //    print_r($this->db->errorInfo());
     }
 
     /**
@@ -478,10 +478,9 @@ class Database
     private function formatImageDates(array $row): array
     {
         foreach ($row as $key => $val) {
-            if (str_contains($key, 'Date') && $key !== 'ImgDateManual' && $val !== null && $val !== '') {
+            if ($key !== 'ImgDateManual' && $val !== null && $val !== '' && str_contains($key, 'Date')) {
                 $row[$key] = date('d.m.Y H:i:s', $val);
-            }
-            elseif ($key === 'LastChange' && $val !== null && $val !== '') {
+            } elseif ($key === 'LastChange' && $val !== null && $val !== '') {
                 $row[$key] = date('d.m.Y H:i:s', $val);
             }
         }
@@ -543,26 +542,20 @@ class Database
      * Insert or update EXIF and XMP data.
      * @param int $imgId image id
      * @param string $imgSrc image source (path)
-     * @return bool
+     * @return void
      */
-    private function handleExif(int $imgId, string $imgSrc): bool
+    private function handleExif(int $imgId, string $imgSrc): void
     {
         $exifData = $this->getExif($imgSrc);
         if ($exifData !== false && count($exifData) > 0) {
             if (!$this->upsertExif($imgId, $exifData)) {
                 echo 'inserting Exif data failed';
-
-                return false;
             }
             if (array_key_exists('XMP', $exifData) && !$this->upsertXmp($imgId, $exifData['XMP'])) {
                 echo 'inserting XMP data failed';
-
-                return false;
             }
-            return true;
         }
 
-        return false;
     }
 
     /**
@@ -663,21 +656,15 @@ class Database
         $data['MeteringMode'] = $exif['MeteringMode'] ?? '';
         $data['Flash'] = $exif['Flash'] ?? '';
         $data['FocusDistance'] = $makerNotes['FocusDistance'] ?? '';
-        if (array_key_exists('GPSPosition', $exif)) {
-            $arr = explode(',', $exif['GPSPosition']);
-            $data['GPSLatitude'] = str_replace('+', '', $arr[0]);
-            $data['GPSLongitude'] = str_replace('+', '', $arr[1]);
-        } elseif (array_key_exists('GPSLatitude', $exif)) {
-            $data['GPSLatitude'] = ($exif['GPSLatitudeRef'] ?? '') === 'South' ? abs($exif['GPSLatitude']) * -1 : $exif['GPSLatitude'];
-            $data['GPSLongitude'] = ($exif['GPSLongitudeRef'] ?? '') === 'West' ? abs(
-                    $exif['GPSLongitude']
-                ) * -1 : $exif['GPSLongitude'];
-        } else {
-            $data['GPSLatitude'] = '';
-            $data['GPSLongitude'] = '';
-        }
-        $data['GPSAltitude'] = $exif['GPSAltitude'] ?? '';
-        $data['GPSAltitudeRef'] = $exif['GPSAltitudeRef'] ?? '';
+
+        // --- position: resolved to signed decimal degrees for ImgLat/ImgLng ---
+        [$lat, $lng] = $this->extractGpsCoordinates($arrExif);
+        $data['GPSLatitude'] = $lat ?? '';
+        $data['GPSLongitude'] = $lng ?? '';
+        // --- altitude: raw EXIF value, XMP as fallback; stored as-is ---
+        $data['GPSAltitude'] = $exif['GPSAltitude'] ?? ($xmp['GPSAltitude'] ?? '');
+        $data['GPSAltitudeRef'] = $exif['GPSAltitudeRef'] ?? ($xmp['GPSAltitudeRef'] ?? '');
+
         $data['VibrationReduction'] = $makerNotes['VibrationReduction'] ?? '';
         foreach ($arrExif['Files'] ?? [] as $file) {
             if (strtolower($file['FileType']) !== 'xmp') {
@@ -695,6 +682,72 @@ class Database
         $data['Model'] = $exif['Model'] ?? 'Nikon SUPER COOLSCAN 5000 ED';
 
         return $data;
+    }
+
+    /**
+     * Resolve the position into signed decimal degrees. Order mirrors the JS:
+     * Composite (needs exiftool -a) -> XMP -> raw EXIF GPS IFD -> Composite:GPSPosition.
+     *
+     * @return array{0: ?float, 1: ?float} [latitude, longitude] or [null, null]
+     */
+    private function extractGpsCoordinates(array $arrExif): array
+    {
+        $comp = $arrExif['Composite'] ?? [];
+        $xmp = $arrExif['XMP'] ?? [];
+        $exif = $arrExif['EXIF'] ?? [];
+
+        // 1) Composite: already signed
+        if (isset($comp['GPSLatitude'], $comp['GPSLongitude'])) {
+            return [
+                $this->parseGpsAngle($comp['GPSLatitude'], 'lat'),
+                $this->parseGpsAngle($comp['GPSLongitude'], 'lng'),
+            ];
+        }
+        // 2) XMP: single tag, hemisphere letter appended ("9.553278 N").
+        if (isset($xmp['GPSLatitude'], $xmp['GPSLongitude'])) {
+            return [
+                $this->parseGpsAngle($xmp['GPSLatitude'], 'lat'),
+                $this->parseGpsAngle($xmp['GPSLongitude'], 'lng'),
+            ];
+        }
+        // 3) raw EXIF GPS IFD: unsigned value, sign lives in the Ref tag.
+        if (isset($exif['GPSLatitude'], $exif['GPSLongitude'])) {
+            return [
+                $this->parseGpsAngle($exif['GPSLatitude'], 'lat', $exif['GPSLatitudeRef'] ?? null),
+                $this->parseGpsAngle($exif['GPSLongitude'], 'lng', $exif['GPSLongitudeRef'] ?? null),
+            ];
+        }
+        // 4) last resort: "9.553278 N, 83.809240 W"
+        if (isset($comp['GPSPosition'])
+            && preg_match('/([+-]?\d+(?:\.\d+)?)\s*([NS])[,; ]+\s*([+-]?\d+(?:\.\d+)?)\s*([EW])/i',
+                $comp['GPSPosition'], $m)) {
+            return [
+                $this->parseGpsAngle($m[1], 'lat', $m[2]),
+                $this->parseGpsAngle($m[3], 'lng', $m[4]),
+            ];
+        }
+
+        return [null, null];
+    }
+
+    /**
+     * Parse an angle like "+9.553278", "83.809240 W" or "9.553278" into signed degrees.
+     *
+     * @param string|null $ref Optional hemisphere: N/S for lat, E/W for lng.
+     */
+    private function parseGpsAngle(mixed $value, string $axis, ?string $ref = null): ?float
+    {
+        $str = trim((string)$value);
+        if ($str === '' || !preg_match('/^([+-]?\d+(?:\.\d+)?)\s*([NSEW])?$/i', $str, $m)) {
+            return null;
+        }
+        $degrees = (float)$m[1];
+        $hemisphere = strtoupper($m[2] ?? '') ?: strtoupper(substr(trim((string)$ref), 0, 1));
+
+        $negative = ($axis === 'lat' && $hemisphere === 'S')
+            || ($axis === 'lng' && $hemisphere === 'W');
+
+        return $negative ? -abs($degrees) : abs($degrees);
     }
 
     /**
@@ -731,7 +784,7 @@ class Database
     }
 
     /**
-     * Comit transaction and set flag to false.
+     * Commit transaction and set flag to false.
      * @return bool
      */
     public function commit(): bool
@@ -802,15 +855,13 @@ class Database
                 continue;
             }
             $sql .= " $col = :Val$count,";
-            if (str_contains($col, 'Date') && $col !== 'ImgDateManual') {
+            if ($col !== 'ImgDateManual' && str_contains($col, 'Date')) {
                 if (is_string($val) && $val !== '' && ($time = strtotime($val)) !== false) {
                     $params[":Val$count"] = $time;
-                }
-                else {
+                } else {
                     $params[":Val$count"] = $val;
                 }
-            }
-            else {
+            } else {
                 $params[":Val$count"] = $val;
             }
             $count++;
@@ -840,14 +891,13 @@ class Database
             $keywordName = $keyword['NameDe'] ?? '';
             // 1. Insert into keyword table first if new keyword, e.g. no id. and
             // use (returned) id for table Images_Keywords.
-            // Note: Its possible that there is no id posted, but keyword is already in db -> check name first
+            // Note: It's possible that there is no id posted, but keyword is already in db -> check name first
             if ($keywordId === '' || $keywordId === null || $keywordId === 'null') { // new?
                 $stmt4->bindParam(':NameDe', $keywordName);
                 $stmt4->execute();
                 if ($row = $stmt4->fetch()) {
                     $keywordId = $row['Id'];
-                }
-                else {
+                } else {
                     $stmt2->bindParam(':NameDe', $keywordName);
                     $stmt2->execute();
                     $keywordId = $this->db->lastInsertId();
@@ -865,8 +915,7 @@ class Database
                 $stmt1->bindValue(':imgId', $imgId);
                 $stmt1->bindValue(':keywordId', $keywordId);
                 $stmt1->execute();
-            }
-            else {
+            } else {
                 $stmt3->closeCursor();
             }
         }
@@ -893,17 +942,17 @@ class Database
         $stmt->bindParam(':imgId', $imgId);
         $stmt->bindParam(':speciesId', $speciesId);
         $stmt->bindParam(':sexId', $sexId);
-      		$seenSpecies = [];
-      		foreach ($doc['ScientificNames'] as $species) {
-      			$speciesId = $species['Id'] ?? '';
-      			$sexId = $species['SexId'] ?? '';
-      			// skip empty rows and duplicates (unique key ImgId + ScientificNameId)
-      			if ($speciesId === '' || $speciesId === null || isset($seenSpecies[$speciesId])) {
-      				continue;
-      			}
-      			$seenSpecies[$speciesId] = true;
-      			$stmt->execute();
-      		}
+        $seenSpecies = [];
+        foreach ($doc['ScientificNames'] as $species) {
+            $speciesId = $species['Id'] ?? '';
+            $sexId = $species['SexId'] ?? '';
+            // skip empty rows and duplicates (unique key ImgId + ScientificNameId)
+            if ($speciesId === '' || $speciesId === null || isset($seenSpecies[$speciesId])) {
+                continue;
+            }
+            $seenSpecies[$speciesId] = true;
+            $stmt->execute();
+        }
         // update locations
         // An image can have several locations. A location name can occur once per country
         // -> enables filtering locations by country
@@ -929,8 +978,7 @@ class Database
                 $stmt->execute();
                 if ($row = $stmt->fetch()) {
                     $locationId = $row['Id'];
-                }
-                else {
+                } else {
                     $sql = 'INSERT INTO Locations (Id, Name) VALUES (NULL, :name)';
                     $stmt = $this->db->prepare($sql);
                     $stmt->bindParam(':name', $name);
