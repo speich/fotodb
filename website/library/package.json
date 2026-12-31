@@ -8,7 +8,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.1",
-    "rimraf": "6.1.4"
+    "rimraf": "6.1.7"
   },
   "scripts": {
     "_dojo:del": "rimraf dojo/dojo",
