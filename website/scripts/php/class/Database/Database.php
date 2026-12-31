@@ -21,8 +21,8 @@ use function strlen;
  */
 class Database
 {
-    /** @var Sqlite $db db instance of SQLite */
-    public Sqlite $db;
+    /** @var Sqlite $sqlite db instance of SQLite */
+    public Sqlite $sqlite;
     // paths are always appended to webroot ('/' or a subfolder) and start therefore with a folder name
     // and not with a slash, but end with a slash
     protected bool $hasActiveTransaction = false;    // absolute path where image originals are stored*/
@@ -53,27 +53,27 @@ class Database
      */
     public function connect(): Sqlite
     {
-        if (!isset($this->db)) {   // check if not already connected
+        if (!isset($this->sqlite)) {   // check if not already connected
             $options = [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
             ];
-            $this->db = new Sqlite('sqlite:'.$this->dbPath, null, null, $options);
+            $this->sqlite = new Sqlite('sqlite:'.$this->dbPath, null, null, $options);
             $isCreated = file_exists($this->dbPath);
             if (!$isCreated) {
                 $this->createStructure();
             }
             // Do every time you connect since they are only valid during connection (not permanent)
-            $this->db->createAggregate(
+            $this->sqlite->createAggregate(
                 'GROUP_CONCAT',
                 [$this, 'groupConcatStep'],
                 [$this, 'groupConcatFinalize']);
-            $this->db->createFunction('STRTOTIME', [$this, 'strToTime']);
+            $this->sqlite->createFunction('STRTOTIME', [$this, 'strToTime']);
 //				$this->Db->sqliteCreateFunction('LOCALE', array($this, 'GetSortOrder'), 1);
-            $this->db->exec('pragma short_column_names = 1');
+            $this->sqlite->exec('pragma short_column_names = 1');
         }
 
-        return $this->db;
+        return $this->sqlite;
     }
 
     /**
@@ -333,7 +333,7 @@ class Database
             );
                         
             COMMIT;';
-        $this->db->exec($sql);
+        $this->sqlite->exec($sql);
         //    print_r($this->db->errorInfo());
     }
 
@@ -362,7 +362,7 @@ class Database
         $imgName = substr($imgFolder, strrpos($imgFolder, '/') + 1);
         $imgFolder = trim(str_replace($imgName, '', $imgFolder), '/');
         $sql = 'SELECT Id FROM Images WHERE ImgFolder = :imgFolder AND ImgName = :imgName';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgName', $imgName);
         $stmt->bindParam(':imgFolder', $imgFolder);
         $stmt->execute();
@@ -371,11 +371,11 @@ class Database
         }
         $sql = 'INSERT INTO Images (Id, ImgFolder, ImgName, DateAdded, LastChange)
 			VALUES (NULL, :imgFolder, :imgName,'.time().','.time().')';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgName', $imgName);
         $stmt->bindParam(':imgFolder', $imgFolder);
         $stmt->execute();
-        $imgId = (int)$this->db->lastInsertId();
+        $imgId = (int)$this->sqlite->lastInsertId();
         // insert exif data
         $this->handleExif($imgId, $imgFolder.'/'.$imgName);
 
@@ -396,7 +396,7 @@ class Database
 			DateAdded, LastChange, ImgDesc, ImgTitle, Public, DatePublished,
 			ImgDateOriginal, ImgLat, ImgLng, ShowLoc, CountryId
 			FROM Images WHERE Id = :ImgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':ImgId', $imgId);
         $stmt->execute();
         $row = $stmt->fetch();
@@ -407,7 +407,7 @@ class Database
 
         // themes
         $sql = 'SELECT ThemeId FROM Images_Themes WHERE ImgId = :ImgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':ImgId', $imgId);
         $stmt->execute();
         $data['Themes'] = [];
@@ -419,7 +419,7 @@ class Database
         $sql = 'SELECT NameDe, KeywordId FROM Images_Keywords IK
 			INNER JOIN Keywords ON IK.KeywordId = Keywords.Id
 			WHERE ImgId = :ImgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':ImgId', $imgId);
         $stmt->execute();
         $data['Keywords'] = [];
@@ -435,7 +435,7 @@ class Database
 			INNER JOIN ScientificNames sn ON isn.ScientificNameId = sn.Id
 			INNER JOIN Sexes ss ON isn.SexId = ss.Id
 			WHERE ImgId = :ImgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':ImgId', $imgId);
         $stmt->execute();
         $data['ScientificNames'] = [];
@@ -456,7 +456,7 @@ class Database
 			INNER JOIN Locations l ON il.LocationId = l.Id
 			INNER JOIN Locations_Countries lc ON l.Id = lc.LocationId
 			WHERE ImgId = :ImgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':ImgId', $imgId);
         $stmt->execute();
         $data['Locations'] = ['CountryId' => '', 'items' => []];
@@ -533,7 +533,7 @@ class Database
         if ($this->hasActiveTransaction === true) {
             return false;
         }
-        $this->hasActiveTransaction = $this->db->beginTransaction();
+        $this->hasActiveTransaction = $this->sqlite->beginTransaction();
 
         return $this->hasActiveTransaction;
     }
@@ -605,14 +605,14 @@ class Database
                 }
             }
             $sql .= rtrim($sqlTemp, ',').', CURRENT_TIMESTAMP);';
-            $stmt = $this->db->prepare($sql);
+            $stmt = $this->sqlite->prepare($sql);
             $stmt->bindParam(':ImgId', $imgId);
             $stmt->execute();
             // Use exif DateTimeOriginal also as column value in the Images table, but
             // not in case of scanned slides which have only date of scanning.
             if ($arrExif['Model'] !== 'Nikon SUPER COOLSCAN 5000 ED' && $arrExif['DateTimeOriginal'] !== '') {
                 $sql = 'UPDATE Images SET ImgDateOriginal = :Date WHERE Id = :ImgId';
-                $stmt = $this->db->prepare($sql);
+                $stmt = $this->sqlite->prepare($sql);
                 $stmt->bindParam(':ImgId', $imgId);
                 $date = strtotime($arrExif['DateTimeOriginal']);
                 $stmt->bindParam(':Date', $date);
@@ -620,7 +620,7 @@ class Database
             }
             if ($arrExif['GPSLatitude'] !== '') {
                 $sql = 'UPDATE Images SET ImgLat = :lat, ImgLng = :lng WHERE Id = :imgId';
-                $stmt = $this->db->prepare($sql);
+                $stmt = $this->sqlite->prepare($sql);
                 $stmt->bindParam(':imgId', $imgId);
                 $stmt->bindParam(':lat', $arrExif['GPSLatitude']);
                 $stmt->bindParam(':lng', $arrExif['GPSLongitude']);
@@ -772,7 +772,7 @@ class Database
     {
         $sql = 'INSERT OR REPLACE INTO Xmp (ImgId, CropTop, CropLeft, CropBottom, CropRight, CropAngle, SyncDate) 
             VALUES (:imgId, :cropTop, :cropLeft, :cropBottom, :cropRight, :cropAngle, CURRENT_TIMESTAMP)';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->bindParam(':cropTop', $exifData['CropTop']);
         $stmt->bindParam(':cropLeft', $exifData['CropLeft']);
@@ -791,7 +791,7 @@ class Database
     {
         $this->hasActiveTransaction = false;
 
-        return $this->db->commit();
+        return $this->sqlite->commit();
     }
 
     /**
@@ -800,7 +800,7 @@ class Database
      */
     private function getImageColumns(): array
     {
-        $stmt = $this->db->query('PRAGMA table_info(Images)');
+        $stmt = $this->sqlite->query('PRAGMA table_info(Images)');
         $cols = [];
         foreach ($stmt->fetchAll() as $row) {
             $cols[] = $row['name'];
@@ -867,7 +867,7 @@ class Database
             $count++;
         }
         $sql .= ' LastChange = '.time().', LicenseId = 2 WHERE Id = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         foreach ($params as $key => $val) {
             $stmt->bindValue($key, $val);
         }
@@ -875,17 +875,17 @@ class Database
         $stmt->execute();
         // update images_keywords
         $sql = 'DELETE FROM Images_Keywords WHERE ImgId = :imgId';   // Delete all first -> add current keywords back. User might have deleted keyword, which would not be transmitted
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql1 = 'INSERT INTO Images_Keywords (ImgId, KeywordId) VALUES (:imgId, :keywordId)';
-        $stmt1 = $this->db->prepare($sql1);
+        $stmt1 = $this->sqlite->prepare($sql1);
         $sql2 = 'INSERT INTO Keywords (Id, NameDe) VALUES (NULL, :NameDe)';
-        $stmt2 = $this->db->prepare($sql2);
+        $stmt2 = $this->sqlite->prepare($sql2);
         $sql3 = 'SELECT KeywordId FROM Images_Keywords WHERE ImgId = :imgId AND KeywordId = :keywordId';
-        $stmt3 = $this->db->prepare($sql3);
+        $stmt3 = $this->sqlite->prepare($sql3);
         $sql4 = 'SELECT Id FROM Keywords WHERE NameDe = :NameDe';
-        $stmt4 = $this->db->prepare($sql4);
+        $stmt4 = $this->sqlite->prepare($sql4);
         foreach ($doc['Keywords'] as $keyword) {
             $keywordId = $keyword['Id'] ?? '';
             $keywordName = $keyword['NameDe'] ?? '';
@@ -900,7 +900,7 @@ class Database
                 } else {
                     $stmt2->bindParam(':NameDe', $keywordName);
                     $stmt2->execute();
-                    $keywordId = $this->db->lastInsertId();
+                    $keywordId = $this->sqlite->lastInsertId();
                 }
                 $stmt4->closeCursor();
             }
@@ -921,11 +921,11 @@ class Database
         }
         // update images_themes
         $sql = 'DELETE FROM Images_Themes WHERE ImgId = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql = 'INSERT INTO Images_Themes (ImgId, ThemeId) VALUES (:imgId, :themeId)';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->bindParam(':themeId', $themeId);
         foreach ($doc['Themes'] as $theme) {
@@ -934,11 +934,11 @@ class Database
         }
         // update Images_ScientificNames. Note: not every image has a species.
         $sql = 'DELETE FROM Images_ScientificNames WHERE ImgId = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql = 'INSERT INTO Images_ScientificNames (ImgId, ScientificNameId, SexId) VALUES (:imgId, :speciesId, :sexId)';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->bindParam(':speciesId', $speciesId);
         $stmt->bindParam(':sexId', $sexId);
@@ -957,7 +957,7 @@ class Database
         // An image can have several locations. A location name can occur once per country
         // -> enables filtering locations by country
         $sql = 'DELETE FROM Images_Locations WHERE ImgId = :imgId';   // always remove first before setting new locs, maybe user simply wants to remove locs
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $locations = $doc['Locations'];
@@ -972,7 +972,7 @@ class Database
                 $sql = 'SELECT Id FROM Locations l
 						INNER JOIN Locations_Countries lc ON lc.LocationId = l.Id
 						WHERE Name = :name AND CountryId = :countryId';
-                $stmt = $this->db->prepare($sql);
+                $stmt = $this->sqlite->prepare($sql);
                 $stmt->bindParam(':name', $name);
                 $stmt->bindParam(':countryId', $countryId);
                 $stmt->execute();
@@ -980,12 +980,12 @@ class Database
                     $locationId = $row['Id'];
                 } else {
                     $sql = 'INSERT INTO Locations (Id, Name) VALUES (NULL, :name)';
-                    $stmt = $this->db->prepare($sql);
+                    $stmt = $this->sqlite->prepare($sql);
                     $stmt->bindParam(':name', $name);
                     $stmt->execute();
-                    $locationId = $this->db->lastInsertId();
+                    $locationId = $this->sqlite->lastInsertId();
                     $sql = 'INSERT INTO Locations_Countries (LocationId, CountryId) VALUES (:locationId, :countryId)';
-                    $stmt = $this->db->prepare($sql);
+                    $stmt = $this->sqlite->prepare($sql);
                     $stmt->bindParam(':locationId', $locationId);
                     $stmt->bindParam(':countryId', $countryId);
                     $stmt->execute();
@@ -994,14 +994,14 @@ class Database
             // 2. Check if location was not inserted previously into Images_Locations,
             // because user might have the same location twice in the list.
             $sql = 'SELECT LocationId FROM Images_Locations WHERE ImgId = :imgId AND LocationId = :locationId';
-            $stmt = $this->db->prepare($sql);
+            $stmt = $this->sqlite->prepare($sql);
             $stmt->bindParam(':imgId', $imgId);
             $stmt->bindParam(':locationId', $locationId);
             $stmt->execute();
             // 3. Insert location into table Images_Locations
             if (!$row = $stmt->fetch()) {
                 $sql = 'INSERT INTO Images_Locations (ImgId, LocationId) VALUES (:imgId, :locationId)';
-                $stmt = $this->db->prepare($sql);
+                $stmt = $this->sqlite->prepare($sql);
                 $stmt->bindParam(':imgId', $imgId);
                 $stmt->bindParam(':locationId', $locationId);
                 $stmt->execute();
@@ -1024,7 +1024,7 @@ class Database
     {
         $this->hasActiveTransaction = false;
 
-        return $this->db->rollback();
+        return $this->sqlite->rollback();
     }
 
     /**
@@ -1047,31 +1047,31 @@ class Database
         }
         $this->beginTransaction();
         $sql = 'DELETE FROM Images WHERE Id = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql = 'DELETE FROM Exif WHERE ImgId = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql = 'DELETE FROM Xmp WHERE ImgId = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql = 'DELETE FROM Images_ScientificNames WHERE ImgId = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql = 'DELETE FROM Images_Keywords WHERE ImgId = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql = 'DELETE FROM Images_Themes WHERE ImgId = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $sql = 'DELETE FROM Images_Locations WHERE ImgId = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         if (!$this->commit()) {
@@ -1091,7 +1091,7 @@ class Database
     public function getImageSrc($imgId): ?string
     {
         $sql = 'SELECT ImgFolder, ImgName FROM Images WHERE Id = :imgId';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgId', $imgId);
         $stmt->execute();
         $row = $stmt->fetch();
@@ -1111,7 +1111,7 @@ class Database
             $sql .= ' LEFT JOIN Locations_Countries LC ON L.Id = LC.LocationId WHERE CountryId = :countryId';
         }
         $sql .= ' ORDER BY Name ASC';
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         if ($countryId !== null && $countryId !== '') {
             $stmt->bindParam(':countryId', $countryId);
         }
@@ -1134,7 +1134,7 @@ class Database
     public function loadKeywords(string $query, int $limit = 50, int $offset = 0): array
     {
         $sql = "SELECT Id, NameDe FROM Keywords WHERE NameDe LIKE '%'||:query||'%' ORDER BY NameDe ASC LIMIT :limit OFFSET :offset";
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':query', $query);
         $stmt->bindParam(':limit', $limit, PDO::PARAM_INT);
         $stmt->bindParam(':offset', $offset, PDO::PARAM_INT);
@@ -1157,7 +1157,7 @@ class Database
             $colName = 'NameDe';
         }
         $sql = "SELECT Id, NameDe, NameEn, NameLa, ThemeId FROM ScientificNames WHERE $colName LIKE '%'||:query||'%' ORDER BY $colName ASC LIMIT :limit OFFSET :offset";
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':query', $query);
         $stmt->bindParam(':limit', $limit, PDO::PARAM_INT);
         $stmt->bindParam(':offset', $offset, PDO::PARAM_INT);

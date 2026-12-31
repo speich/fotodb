@@ -16,7 +16,7 @@ use stdClass;
  * Class Exporter
  * Exports the source database to the target database
  */
-class Exporter extends Database
+class Exporter
 {
     /** @var string */
     private string $pathTargetDb;
@@ -24,15 +24,17 @@ class Exporter extends Database
     /** @var string */
     private string $pathTargetImages;
 
-    public const SQL_UPDATEABLE = 'LastChange > DatePublished OR DatePublished IS NULL';
+    public const string SQL_UPDATEABLE = 'LastChange > DatePublished OR DatePublished IS NULL';
+    private string $pathSourceDb;
 
     /**
+     * @param Sqlite $db
      * @param stdClass $config
      */
     #[Pure]
-    public function __construct(stdClass $config)
+    public function __construct(private readonly Sqlite $db, stdClass $config)
     {
-        parent::__construct($config);
+        $this->pathSourceDb = $config->paths->database;
         $this->pathTargetDb = $config->paths->targetDatabase;
         $this->pathTargetImages = $config->paths->targetImages;
     }
@@ -89,15 +91,14 @@ class Exporter extends Database
      * Just copies the whole database, then deletes unwanted records from it.
      * Creates a thumbnail from each exported image.
      * Warning: If the destination database file already exists, it will be overwritten.
+     * @throws ImagickException
      */
     public function publish(): void
     {
         set_time_limit(0);
 
-        $sourceDb = $this->connect();
-
         $targetDb = $this->copyDatabase();
-        $this->copyImages($sourceDb,$targetDb);
+        $this->copyImages($this->db,$targetDb);
 
         // Note: Since the database is just copied over, we have to delete *all* private records every time.
         //      Doing this only for changed/new records is not enough,
@@ -120,7 +121,7 @@ class Exporter extends Database
         $num = $targetDb->exec($sql);
         echo "deleted $num from table Images_fts<br>";
 
-        $this->setRecordsPublished($sourceDb);
+        $this->setRecordsPublished($this->db);
         $this->setRecordsPublished($targetDb);
     }
 
@@ -130,11 +131,11 @@ class Exporter extends Database
      * all of them instead of only the new or modified ones, then republishes everything using publish().
      * Warning: If the destination database file already exists, it will be overwritten.
      * @param string $imgFolder
+     * @throws ImagickException
      */
     public function republish(string $imgFolder): void
     {
-        $sourceDb = $this->connect();
-        $this->resetRecordsPublished($sourceDb, $imgFolder);
+        $this->resetRecordsPublished($this->db, $imgFolder);
         $this->publish();
     }
 
@@ -145,8 +146,7 @@ class Exporter extends Database
      */
     private function copyDatabase(): Sqlite
     {
-        $source = $this->getPath('Db');
-        if (copy($source, $this->pathTargetDb)) {
+        if (copy($this->pathSourceDb, $this->pathTargetDb)) {
             return new Sqlite('sqlite:'.$this->pathTargetDb);
         }
 
@@ -165,7 +165,7 @@ class Exporter extends Database
         $arrData = $this->getRecords();
 
         // we need to update the dimensions in both databases, otherwise on the next export (database copy) the previous dimensions will be null (lost)
-        $sqlUpdate = "UPDATE Images SET ImgWidth = :iW, ImgHeight = :iH, ThumbWidth = :tW, ThumbHeight = :tH WHERE Id = :id";
+        $sqlUpdate = 'UPDATE Images SET ImgWidth = :iW, ImgHeight = :iH, ThumbWidth = :tW, ThumbHeight = :tH WHERE Id = :id';
         $stmtSrcUpdate = $sourceDb->prepare($sqlUpdate);
         $stmtTrgUpdate = $targetDb->prepare($sqlUpdate);
 

@@ -244,7 +244,7 @@ class FileExplorer {
 	private function getDbData($folder) {
 		$arr = [];
 		$sql = "SELECT Id, ImgFolder||'/'||ImgName Img, ImgTitle FROM Images WHERE ImgFolder = :Folder";
-		$stmt = $this->db->db->prepare($sql);
+		$stmt = $this->db->sqlite->prepare($sql);
 		$folder = trim($folder, '/');
 		$stmt->bindParam(':Folder', $folder);
 		$stmt->execute();

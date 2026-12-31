@@ -125,7 +125,7 @@ class Synchronizer
             LEFT JOIN Xmp x ON i.id = x.ImgId
             LEFT JOIN Exif e ON i.id = e.ImgId";
         $sql .= $dir === '' ? '' : ' WHERE i.ImgFolder LIKE :Folder';
-        $stmt = $this->db->db->prepare($sql);
+        $stmt = $this->db->sqlite->prepare($sql);
         if ($dir !== '') {
             $stmt->bindParam(':Folder', $dirParam);
         }

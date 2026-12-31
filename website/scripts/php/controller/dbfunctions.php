@@ -4,10 +4,8 @@
 // TODO: check all input before storing in db
 use FastRoute\Dispatcher;
 use FastRoute\RouteCollector;
-use Pdo\Sqlite;
 use PhotoDatabase\Database\Exporter;
 use PhotoDatabase\Search\ImagesIndexer;
-use PhotoDatabase\Search\ImagesSearch;
 use PhotoDatabase\Search\KeywordsIndexer;
 use PhotoDatabase\Search\SqlImagesSource;
 use PhotoDatabase\Search\SqlKeywordsSource;
@@ -94,7 +92,7 @@ switch ($route[0]) {
         header('Allow: '.implode(', ', $route[1]));
         // printHeader() would overwrite the status code with 200/201/404, so send headers manually
         header('Content-Type: '.$header->getContentType().'; '.$header->getCharset());
-        echo json_encode(['error' => 'method not allowed']);
+        echo json_encode(['error' => 'method not allowed'], JSON_THROW_ON_ERROR);
         exit;
 
     case Dispatcher::FOUND:
@@ -191,19 +189,17 @@ switch ($route[0]) {
 
             case 'publish':
                 $imgFolder = strQuery('folder', '');
-                $output = '';
-                $output .= 'exporting database...<br>';
-                $exporter = new Exporter($config);
-                $dbPub = $exporter->connect();
+                $output = 'exporting database...<br>';
+                $exporter = new Exporter($db->sqlite,$config);
 
                 // update search indexes in the source before publishing it so it will be also copied to target database
                 $sql = new SqlKeywordsSource();
-                $indexer = new KeywordsIndexer($dbPub, $sql);
+                $indexer = new KeywordsIndexer($db->sqlite, $sql);
                 $indexer->init();
                 $indexer->populate();
                 $output .= 'created keywords index<br>';
                 $sql = new SqlImagesSource();
-                $indexer = new ImagesIndexer($dbPub, $sql);
+                $indexer = new ImagesIndexer($db->sqlite, $sql);
                 $indexer->init();
                 $indexer->populate();
                 $output .= 'created image search index<br>';
@@ -211,8 +207,7 @@ switch ($route[0]) {
                 try {
                     if ($imgFolder === '') {
                         $exporter->publish();
-                    }
-                    else {
+                    } else {
                         $output .= 'republishing folder '.$imgFolder.'...<br>';
                         $exporter->republish($imgFolder);
                     }
@@ -232,7 +227,7 @@ switch ($route[0]) {
 
 $ctrl->printHeader();
 if ($response !== null) {
-    $ctrl->printBody(is_string($response) ? $response : json_encode($response));
+    $ctrl->printBody(is_string($response) ? $response : json_encode($response, JSON_THROW_ON_ERROR));
 } else {
     $ctrl->printBody(null);
 }

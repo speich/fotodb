@@ -5,31 +5,31 @@ use WebsiteTemplate\Html\SelectField;
 
 require_once __DIR__.'/../scripts/php/inc_script.php';
 
-$q = $db->db->query('SELECT * FROM Countries ORDER BY NameEn ASC');
+$q = $db->sqlite->query('SELECT * FROM Countries ORDER BY NameEn ASC');
 $country = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'CountryId');
 $country->setDefaultText('Land wählen');
 
-$q = $db->db->query("SELECT Id, CASE WHEN Code NOT NULL THEN Name ||' ('||Code||')' ELSE Name END Name FROM FilmTypes ORDER BY Name ASC");
+$q = $db->sqlite->query("SELECT Id, CASE WHEN Code NOT NULL THEN Name ||' ('||Code||')' ELSE Name END Name FROM FilmTypes ORDER BY Name ASC");
 $filmType = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'FilmTypeId');
 $filmType->setSelected('10');
 
-$q = $db->db->query('SELECT * FROM Rating ORDER BY Name ASC');
+$q = $db->sqlite->query('SELECT * FROM Rating ORDER BY Name ASC');
 $rating = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'RatingId');
 $rating->setDefaultText(false);
 $rating->setSelected(2);
 
-$q = $db->db->query('SELECT * FROM Themes ORDER BY NameDe ASC');
+$q = $db->sqlite->query('SELECT * FROM Themes ORDER BY NameDe ASC');
 $theme = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'Theme');
 $theme->setMultiple();
 $theme->setDefaultText(false);
 $theme->setCssStyle('height: 12.5rem');
 
-$q = $db->db->query('SELECT * FROM Locations ORDER BY Name ASC');
+$q = $db->sqlite->query('SELECT * FROM Locations ORDER BY Name ASC');
 $location = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'Location');
 $location->setMultiple();
 $location->setDefaultText(false);
 
-$q = $db->db->query('SELECT Id, NameDe FROM Sexes ORDER BY NameDe ASC');
+$q = $db->sqlite->query('SELECT Id, NameDe FROM Sexes ORDER BY NameDe ASC');
 $speciesSex = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'SpeciesSexId');
 $speciesSex->setDefaultText(false);
 $speciesSex->setSelected(4);
