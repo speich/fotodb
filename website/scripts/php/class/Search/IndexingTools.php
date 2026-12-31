@@ -224,20 +224,20 @@ class IndexingTools
      *
      * Punctuation is stripped automatically before extraction begins.
      *
-     * @internal
      * @param string $text The text block or word to process.
      * @param callable $tokenizer The specific extraction method (Chars or Syllables).
      * @param int|null $minWordLength Threshold length for processing a word.
      * @param bool|null $checkDict Whether to drop prefixes not found in the dictionary.
      * @param int|null $minPrefixLength Threshold length for keeping an extracted prefix.
      * @return array<int, string>
+     *@internal
      */
     private function createPrefixes(
         string $text,
         callable $tokenizer,
-        int $minWordLength = null,
-        bool $checkDict = null,
-        int $minPrefixLength = null
+        ?int $minWordLength = null,
+        ?bool $checkDict = null,
+        ?int $minPrefixLength = null
     ): array {
         $prefixes = [];
         $minWordLength = $minWordLength ?? $this->minWordLength;
