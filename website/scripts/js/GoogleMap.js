@@ -64,10 +64,11 @@ export class GoogleMap {
 		document.getElementById('ImgLat').value = latLng.lat();
 		document.getElementById('ImgLng').value = latLng.lng();
 
-		if (document.getElementById('ImgPreview').src !== '') {
+		const img = document.getElementById('ImgPreview');
+		if (img && img.src !== '') {
 			this.addMarker({
 				position: latLng,
-				img: document.getElementById('ImgPreview').src
+				img: img.src
 			}, 'image');
 		}
 	}

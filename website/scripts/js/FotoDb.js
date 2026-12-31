@@ -26,14 +26,12 @@ export class FotoDb {
     this.explorerUrl = '/scripts/php/controller/explorer.php';
     this.exifUrl = '/scripts/php/controller/service-exif.php';
     this.explorer = null;
-    this.exifExplorer = null;
     this.tabContainer = null;
     this.fotoDb = null;		// DbForm instance
     this.mapTool = null;
     this.curImgId = null;	// id of the image currently open (null if not yet saved)
     this.current = { media: null, id: null, dirty: false };	// currently selected image in the explorer
     this.arrFld = [];		// [field id, section] of form fields saved to Image
-    this.arrIgnore = ['ImgFolder', 'ImgName', 'DateAdded', 'LastChange'];
   }
 
   /**
@@ -54,7 +52,6 @@ export class FotoDb {
     this.mapTool.init();
     this.initGmaps();
 
-    const form = document.getElementById('FrmDbFoto');
     this.fotoDb = new DbForm(this.arrFld, this, this.apiUrl);
     this.fotoDb.init('FrmDbFoto');
 
@@ -266,9 +263,7 @@ export class FotoDb {
   }
 
   setCoordinatesFromExif(data) {
-    const fldLat = document.getElementById('ImgLat');
-    const fldLng = document.getElementById('ImgLng');
-    if (fldLat.value !== '' || !data) return;
+    if (!data) return;
 
     const comp = data.Composite || {};
     const xmp = data.XMP || {};
@@ -286,13 +281,12 @@ export class FotoDb {
       lng = this.parseCoord(exif.GPSLongitude);
       if (/^S/i.test(exif.GPSLatitudeRef || '')) lat = -Math.abs(lat);
       if (/^W/i.test(exif.GPSLongitudeRef || '')) lng = -Math.abs(lng);
-    } else {
-      return;
     }
 
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    fldLat.value = lat;
-    fldLng.value = lng;
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      this.mapTool.clearMarkers();
+      this.mapTool.setImgCoordinates(new this.mapTool.gmaps.LatLng(lat, lng));
+    }
   }
 
   parseCoord(v) {
@@ -393,8 +387,7 @@ export class FotoDb {
     if (!el) { return; }
     const folder = document.getElementById('ImgFolder');
     const name = document.getElementById('ImgName');
-    const path = [folder ? folder.value : '', name ? name.value : ''].filter(v => v !== '').join('/');
-    el.textContent = path;
+    el.textContent = [folder ? folder.value : '', name ? name.value : ''].filter(v => v !== '').join('/');
   }
 
   initFormEvents() {
@@ -556,28 +549,8 @@ export class FotoDb {
     if (sex) { sex.focus(); }
   }
 
-  /**
-   * Handle enter/change on the species filter field.
-   * @param {string} id
-   * @param {string} value
-   */
-  filterSpecies(id, value) {
-    const col = { SpeciesNameDe: 'NameDe', SpeciesNameEn: 'NameEn', SpeciesNameLa: 'NameLa' }[id];
-    if (!value) {
-      return;
-    }
-    fetch(this.apiUrl + '/species?q=' + encodeURIComponent(value) + '&col=' + col)
-      .then(response => response.json())
-      .then(items => {
-        if (items && items.length) {
-          this.setSpeciesNames(items[0]);
-        }
-      })
-      .catch(error => console.log(error));
-  }
-
   initGmaps() {
-    // waits for the async google maps api (bootstrap script in default.php) and initializes the map
+    // waits for the async google map api (bootstrap script in default.php) and initializes the map
     const start = () => {
       this.mapTool.gmaps = google.maps;
       this.initMapOnce();
@@ -622,7 +595,7 @@ export class FotoDb {
     if (lat !== '' && lng !== '') {
       const point = new this.mapTool.gmaps.LatLng(lat, lng);
       map.setCenter(point);
-      map.setZoom(10);
+      map.setZoom(11);
     }
   }
 
@@ -782,19 +755,19 @@ export class FotoDb {
     return true;
   }
 
+  nextImage() {
+    this.moveToImage(1);
+  }
+
+  previousImage() {
+    this.moveToImage(-1);
+  }
+
   /**
    * Advance to the next image and select it.
    * @param {number} [dir] 1 for next, -1 for previous
    */
-  nextImage() {
-    this.moveImage(1);
-  }
-
-  previousImage() {
-    this.moveImage(-1);
-  }
-
-  moveImage(dir) {
+  moveToImage(dir) {
     // current row: by id if saved, else the selected row in the explorer (image not yet in db has no id)
     let curImg = this.curImgId ? this.explorer.parEl.querySelector('img[data-id="' + this.curImgId + '"]') : null;
     let row = curImg ? curImg.closest('tr') : document.querySelector('#ImgExpl tr.selected');
@@ -892,11 +865,8 @@ export class FotoDb {
     const c4 = document.createElement('div');
     c4.textContent = sexText || '';
     c4.setAttribute('data-sex-id', sexId || '');
-    div.appendChild(c1);
-    div.appendChild(c2);
-    div.appendChild(c3);
-    div.appendChild(c4);
-    div.appendChild(Object.assign(document.createElement('a'), { textContent: '×', href: '#' }));
+    const a = Object.assign(document.createElement('a'), { textContent: '×', href: '#' })
+    div.append(c1, c2, c3, c4, a);
     div.lastChild.className = 'remove';
     div.getElementsByTagName('a')[0].addEventListener('click', e => {
       e.preventDefault();
