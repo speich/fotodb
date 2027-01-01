@@ -40,7 +40,7 @@ export class FotoDb {
     this.locations = null;
     this.mapTool = null;
     this.curImgId = null;	// id of the image currently open (null if not yet saved)
-    this.current = { media: null, id: null, dirty: false };	// currently selected image in the explorer
+    this.current = { media: null, id: null, src: null, dirty: false };	// selected image, media is null if the explorer does not list it
     this.arrFld = [];		// [field name, section] of form fields saved to Image
     this.pendingRequests = new AbortController();	// cancels the requests of the selected image
   }
@@ -78,14 +78,11 @@ export class FotoDb {
     this.initMapEvents();
     new KeyboardShortcuts(this, this.form, this.locations).init();
 
-    // load last image from url hash if any, the explorer links it to its row once the folder is loaded
-    const hash = window.location.hash.replace('#', '');
-    if (/^\d+$/.test(hash)) {
-      this.current.id = hash;
-      this.loadImageById(hash);
+    // open the image from the url and its folder, or the last folder if there is none
+    window.addEventListener('hashchange', () => this.openHashImage(), false);
+    if (!this.openHashImage()) {
+      this.explorer.loadFiles();
     }
-    // open first folder (explorer scrolls to the image from the hash once loaded)
-    this.updateFilter();
   }
 
   /**
@@ -152,7 +149,9 @@ export class FotoDb {
   initExplorers() {
     const cont = document.getElementById('explorer-files');
     this.explorer = new Explorer(cont, this.explorerUrl, 'File');
-    this.explorer.setDoneFnc(this, this.bindExplorerClicks);
+    this.explorer.setDoneFnc(this, this.linkCurrentImage);
+    this.explorer.filter = this.readFilter();
+    this.bindExplorerClicks(cont);
 
     document.getElementById('explorer-view').addEventListener('change', e => {
       const type = e.target.value;
@@ -160,7 +159,7 @@ export class FotoDb {
         return;
       }
       this.explorer = new Explorer(cont, this.explorerUrl, type);
-      this.explorer.setDoneFnc(this, this.bindExplorerClicks);
+      this.explorer.setDoneFnc(this, this.linkCurrentImage);
       this.explorer.loadFiles(this.explorer.dir || '');
     }, false);
     document.getElementById('filter-open').addEventListener('change', () => this.updateFilter(), false);
@@ -171,42 +170,117 @@ export class FotoDb {
    * Show the images in the explorer that match the filter settings.
    */
   updateFilter() {
-    const notDone = document.getElementById('filter-open').checked;
-    const done = document.getElementById('filter-done').checked;
-    let filter = 0;
-    if (notDone && done) { filter = 3; } else if (done) { filter = 2; } else if (notDone) { filter = 1; }
-    this.explorer.filter = filter;
+    this.explorer.filter = this.readFilter();
     this.explorer.loadFiles();
   }
 
   /**
-   * Attach click handlers to images in the explorer.
+   * Read the filter settings of the explorer.
+   * @returns {number} 1 = only images not in the database, 2 = only images in the database, 0 or 3 = all
    */
-  bindExplorerClicks() {
-    // event delegation: one handler on the explorer, bound once; the explorer is
-    // re-rendered on every load, so handler binding does not happen per row/image
-    if (!this.explorerClicksBound) {
-      this.explorerClicksBound = true;
-      this.explorer.parEl.addEventListener('click', e => {
-        const row = e.target.closest('tr');
-        const img = e.target.tagName === 'IMG' ? e.target : (row ? row.getElementsByTagName('img')[0] : null);
-        if (!img || img.closest('.dir') || img.parentElement.classList.contains('dir') || img.src.indexOf('folder.gif') > -1) {
-          return;
-        }
-        if (row) {
-          this.selectImage(img);
-          this.explorer.highlightRow(row);
-        }
-      }, false);
+  readFilter() {
+    const notDone = document.getElementById('filter-open').checked;
+    const done = document.getElementById('filter-done').checked;
+    let filter = 0;
+    if (notDone && done) { filter = 3; } else if (done) { filter = 2; } else if (notDone) { filter = 1; }
+
+    return filter;
+  }
+
+  /**
+   * Select an image when it is clicked in the explorer.
+   * The explorer is rendered anew on every load, so there is one handler on its container instead of one per image.
+   * @param {HTMLElement} cont container of the explorer
+   */
+  bindExplorerClicks(cont) {
+    cont.addEventListener('click', e => {
+      const row = e.target.closest('tr');
+      const img = e.target.tagName === 'IMG' ? e.target : (row ? row.getElementsByTagName('img')[0] : null);
+      if (!img || img.closest('.dir') || img.parentElement.classList.contains('dir') || img.src.indexOf('folder.gif') > -1) {
+        return;
+      }
+      if (row) {
+        this.selectImage(img);
+        this.explorer.highlightRow(row);
+      }
+    }, false);
+  }
+
+  /**
+   * Link the current image to its entry in the explorer and show it there.
+   * Called each time the explorer was rendered. Does not load the image again, which would discard unsaved input.
+   */
+  linkCurrentImage() {
+    const img = this.current.src ? this.explorer.findImage(this.current.id, this.current.src) : null;
+    const row = img ? img.closest('tr') : null;	// only the file explorer has rows
+    if (img) {
+      this.current.media = img;
+    }
+    if (row) {
+      this.explorer.highlightRow(row);
+      this.explorer.scrollImgToCenter(img);
+    }
+  }
+
+  /**
+   * Open the image from the url, e.g. default.php#2457. Ignores any other hash and the image already open.
+   * @returns {boolean} true if an image is being opened
+   */
+  openHashImage() {
+    const match = /^#(\d+)$/.exec(window.location.hash);
+    const isOther = match !== null && match[1] !== String(this.curImgId);
+    if (isOther) {
+      this.openImage(match[1]);
     }
 
-    // the image in the url hash is selected (loads form + preview)
-    const hash = window.location.hash.replace('#', '');
-    const hashImg = hash ? this.explorer.parEl.querySelector('img[data-id="' + hash + '"]') : null;
-    if (hashImg && String(this.current.id) === hash) {
-      this.current.media = hashImg;	// already loaded, only the explorer was rendered anew
-    } else if (hashImg) {
-      this.selectImage(hashImg);
+    return isOther;
+  }
+
+  /**
+   * Show the id of the image in the url, or remove it from the url if the image has none.
+   * @param {string|number|null} id
+   */
+  updateHash(id) {
+    window.history.replaceState(null, '', id ? '#' + id : window.location.pathname + window.location.search);
+  }
+
+  /**
+   * Open an image by its id together with its folder in the explorer.
+   * The image selected before stays open if there is no image with this id.
+   * @param {string|number} id
+   * @returns {Promise<void>}
+   */
+  openImage(id) {
+    this.cancelRequests();
+
+    return this.fetchImage(id)
+      .then(doc => {
+        this.current = { media: null, id: String(doc.Image.Id), src: null, dirty: false };
+        this.explorer.highlightRow(null);
+        this.showImage(doc);
+        return this.openFolder(doc.Image.ImgFolder);
+      })
+      .catch(error => {
+        if (error.name !== 'AbortError') {
+          this.updateHash(this.curImgId);
+          if (!this.explorer.dir) { this.explorer.loadFiles(); }
+          alert('Image ' + id + ' could not be opened: ' + error.message);
+        }
+      });
+  }
+
+  /**
+   * Open the folder of the current image in the explorer.
+   * If the folder does not exist (anymore) the explorer stays where it is, or shows the last folder after the start.
+   * @param {string} folder path below the image folder, e.g. ch/2010-09-Fenalet
+   * @returns {Promise<void>}
+   */
+  async openFolder(folder) {
+    const dir = '/dbprivate/images/' + folder + '/';
+    if (this.explorer.dir === dir) {
+      this.linkCurrentImage();
+    } else if (!await this.explorer.loadFiles(dir) && !this.explorer.dir) {
+      await this.explorer.loadFiles();
     }
   }
 
@@ -232,12 +306,10 @@ export class FotoDb {
   selectImage(img) {
     const imgId = img.dataset.id ? img.dataset.id : null;
     this.cancelRequests();
-    this.current = { media: img, id: imgId, dirty: false };
+    this.current = { media: img, id: imgId, src: img.src, dirty: false };
     this.curImgId = imgId;
     this.form.setCurImgId(this.curImgId);
-    if (imgId && window.history.replaceState) {
-      window.history.replaceState(null, '', '#' + imgId);
-    }
+    this.updateHash(imgId);
     document.getElementById('image-preview').src = img.src;
 
     if (imgId) {
@@ -257,23 +329,36 @@ export class FotoDb {
    * @param {string|number} id
    */
   loadImageById(id) {
-    fetch(this.apiUrl + '/images/' + id, { signal: this.pendingRequests.signal })
-      .then(response => {
-        if (!response.ok) {
-          throw new Error(response.status + ' ' + response.statusText);
-        }
-        return response.json();
-      })
-      .then(doc => {
-        this.curImgId = doc.Image.Id;
-        this.form.setCurImgId(doc.Image.Id);
-        const src = doc.Image.ImgPath || this.imgSrcFromDoc(doc);
-        document.getElementById('image-preview').src = src;
-        this.form.fill(doc);
-        this.exifPanel.load(src);
-        this.locations.lookUp(this.form.getPosition());
-      })
-      .catch(logError);
+    this.fetchImage(id).then(doc => this.showImage(doc)).catch(logError);
+  }
+
+  /**
+   * Fetch an image document.
+   * @param {string|number} id
+   * @returns {Promise<object>} rejects if there is no such image or if another image was selected in the meantime
+   */
+  async fetchImage(id) {
+    const response = await fetch(this.apiUrl + '/images/' + id, { signal: this.pendingRequests.signal });
+    if (!response.ok) {
+      throw new Error(response.status + ' ' + response.statusText);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * Show an image document in the form and its file in the preview.
+   * @param {object} doc
+   */
+  showImage(doc) {
+    const src = doc.Image.ImgPath || this.imgSrcFromDoc(doc);
+    this.curImgId = doc.Image.Id;
+    this.current.src = src;
+    this.form.setCurImgId(doc.Image.Id);
+    document.getElementById('image-preview').src = src;
+    this.form.fill(doc);
+    this.exifPanel.load(src);
+    this.locations.lookUp(this.form.getPosition());
   }
 
   /**
@@ -415,13 +500,13 @@ export class FotoDb {
         const nextImg = this.updateDeletedRow(imgId, deleteFile);
         this.curImgId = null;
         this.form.setCurImgId(null);
-        this.current = { media: null, id: null, dirty: false };
+        this.current = { media: null, id: null, src: null, dirty: false };
         document.getElementById('image-preview').removeAttribute('src');
         this.form.reset();
         this.form.enableFields();
         this.explorer.parEl.querySelectorAll('tr.selected').forEach(r => r.classList.remove('selected'));
         // remove the deleted image from the url, the next one might not have an id
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        this.updateHash(null);
         if (nextImg) {
           this.explorer.highlightRow(nextImg.closest('tr'));
           this.selectImage(nextImg);

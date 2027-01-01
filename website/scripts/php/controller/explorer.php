@@ -37,10 +37,12 @@ if ($type !== null) {
         }
     }
     $arrFile = $fs->readDirWeb($path);
-    $prefs->save('Explorer.LastDir', $path, 1);
     $response = $fs->toArray($arrFile, $type, $filter);
-    if (!count($arrFile)) {
-        $ctrl->notFound = true;
+    if (count($arrFile)) {
+        $prefs->save('Explorer.LastDir', $path, 1);
+    }
+    else {
+        $ctrl->notFound = true; // do not remember a missing folder, it would be opened again on the next start
     }
 }
 else {

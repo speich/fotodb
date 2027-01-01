@@ -277,8 +277,9 @@ export class DbForm {
 	 * Save the form: insert a new image or update an existing one.
 	 */
 	saveAll() {
-		const img = this.fotoDb.current && this.fotoDb.current.media;
-		if (!img) {
+		const current = this.fotoDb.current;
+		const img = current.media;	// null if the explorer does not list the image
+		if (!img && !this.getCurImgId()) {
 			alert('Select an image first.');
 			return false;
 		}
@@ -319,7 +320,7 @@ export class DbForm {
 					this.fotoDb.markAdded(img);
 				}
 				// the user might have selected another image in the meantime, whose data must not be replaced
-				if (this.fotoDb.current.media === img) {
+				if (this.fotoDb.current === current || (img && this.fotoDb.current.media === img)) {
 					if (isInserted) {
 						this.setCurImgId(id);
 						this.fotoDb.curImgId = id;

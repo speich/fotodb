@@ -23,9 +23,11 @@ export class Explorer {
 	 *
 	 * The dir argument is the path starting from webroot.
 	 *
-	 * @param {string} [dir] directory path
+	 * @param {string} [dir] directory path, the current or last one if omitted
+	 * @returns {Promise<boolean>} false if the directory could not be loaded, the explorer then stays where it is
 	 */
 	loadFiles(dir) {
+		const previousDir = this.dir;
 		if (dir) {
 			this.dir = dir;
 		}
@@ -36,7 +38,8 @@ export class Explorer {
 		query.Filter = this.filter;
 		query.Type = this.type;
 		if (this.loadingFnc) { this.loadingFnc(); }
-		fetch(this.phpUrl + '?' + new URLSearchParams(query).toString())
+
+		return fetch(this.phpUrl + '?' + new URLSearchParams(query).toString())
 			.then(response => {
 				if (!response.ok) {
 					throw new Error(response.status + ' ' + response.statusText);
@@ -45,18 +48,13 @@ export class Explorer {
 			})
 			.then(data => {
 				this.displayFiles(data);
-				// after loading the folder, preselect the image from the url hash if any
 				if (this.doneFnc) { this.doneFnc(); }
-				const hash = window.location.hash.replace('#', '');
-				const img = (hash && this.type === 'File') ? this.parEl.querySelector('img[data-id="' + hash + '"]') : null;
-				if (img) {
-					const row = img.closest('tr');
-					if (row) { this.highlightRow(row); }
-					this.scrollImgToCenter(img);
-				}
+				return true;
 			})
 			.catch(error => {
 				console.log(error);
+				this.dir = previousDir;
+				return false;
 			});
 	}
 
@@ -175,6 +173,20 @@ export class Explorer {
 	}
 
 	/**
+	 * Find an image by its id. Otherwise by its file, because the image might not be in the database,
+	 * or the file might be listed with the id of another record.
+	 * @param {string|number|null} id
+	 * @param {string} src path of the image file
+	 * @returns {HTMLImageElement|null}
+	 */
+	findImage(id, src) {
+		const url = new URL(src, window.location.href).href;
+		const imgs = Array.from(this.parEl.getElementsByTagName('img'));
+
+		return imgs.find(img => id && img.dataset.id === String(id)) || imgs.find(img => img.src === url) || null;
+	}
+
+	/**
 	 * Scroll the image into the vertical center of the explorer.
 	 * Thumbnail heights are only known after the images have loaded, so wait
 	 * for the image (and the rows before it) to finish loading before scrolling.
@@ -201,13 +213,13 @@ export class Explorer {
 
 	/**
 	 * Highlight a row (and unhighlight the previously selected one).
-	 * @param {HTMLElement} row
+	 * @param {HTMLElement|null} row null to only unhighlight
 	 */
 	highlightRow(row) {
 		const arrNode = this.parEl.getElementsByTagName('tr');
 		for (let j = arrNode.length - 1; j > -1; j--) {
 			arrNode[j].classList.remove('selected');
 		}
-		row.classList.add('selected');
+		if (row) { row.classList.add('selected'); }
 	}
 }
