@@ -114,7 +114,7 @@ class Exporter
         $num = $targetDb->exec($sql);
         echo "deleted $num from table Exif<br>";
 
-        $sql = 'UPDATE Exif SET GPSAltitude = NULL, GPSLongitude = NULL WHERE ImgId IN (SELECT Id FROM Images WHERE ShowLoc = 0)';
+        $sql = 'UPDATE Exif SET GPSAltitude = NULL, GPSLatitude = NULL, GPSLongitude = NULL WHERE ImgId IN (SELECT Id FROM Images WHERE ShowLoc = 0)';
         $targetDb->exec($sql);
 
         $sql = 'DELETE FROM Images_fts WHERE ImgId IN (SELECT Id FROM Images WHERE Public = 0)';
