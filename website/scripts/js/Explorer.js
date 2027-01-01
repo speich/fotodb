@@ -87,7 +87,6 @@ export class Explorer {
 					});
 					const folderImg = document.createElement('img');
 					folderImg.src = 'layout/images/folder.gif';
-					folderImg.style.width = 'inherit';
 					a.append(folderImg, item.name);
 					const td = document.createElement('td');
 					td.append(a);
@@ -141,7 +140,6 @@ export class Explorer {
 			});
 			this.parEl.append(div);
 		}
-		if (this.doneFnc) { this.doneFnc(); }
 	}
 
 	/**

@@ -574,6 +574,7 @@ class Database
 
     /**
      * Insert or replace exif data read from the image into fotodb.
+     * The image coordinates are only set from exif if the image does not have any yet.
      * Returns true on success or false on failure.
      *
      * @param int $imgId image id
@@ -618,8 +619,10 @@ class Database
                 $stmt->bindParam(':Date', $date);
                 $stmt->execute();
             }
+            // Coordinates from exif must never overwrite existing ones, which might have been corrected manually on the map.
             if ($arrExif['GPSLatitude'] !== '') {
-                $sql = 'UPDATE Images SET ImgLat = :lat, ImgLng = :lng WHERE Id = :imgId';
+                $sql = "UPDATE Images SET ImgLat = :lat, ImgLng = :lng WHERE Id = :imgId
+                    AND COALESCE(ImgLat, '') = '' AND COALESCE(ImgLng, '') = ''";
                 $stmt = $this->sqlite->prepare($sql);
                 $stmt->bindParam(':imgId', $imgId);
                 $stmt->bindParam(':lat', $arrExif['GPSLatitude']);

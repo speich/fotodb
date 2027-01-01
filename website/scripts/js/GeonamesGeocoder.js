@@ -15,33 +15,32 @@ export class GeonamesGeocoder {
 
 	/**
 	 * Lookup place names near the given coordinates.
-	 * @param latLng google.maps.LatLng (only lat() and lng() are used)
+	 * The radius is increased until at least one place is found or the maximum radius is reached.
+	 * Rejects if the lookup fails or is aborted.
+	 * @param {{lat: number, lng: number}} position
+	 * @param {AbortSignal} [signal] signal to cancel the lookup
 	 * @param {number} [radius]
-	 * @return {Promise<Array>}
+	 * @return {Promise<Array<Object>>}
 	 */
-	reverseGeocode(latLng, radius = this.radius) {
-		const query = '?lat=' + latLng.lat() + '&lng=' + latLng.lng() + '&radius=' + radius + '&username=' + this.user;
-
-		return fetch(this.url + query, {
+	async reverseGeocode(position, signal, radius = this.radius) {
+		const query = '?lat=' + position.lat + '&lng=' + position.lng + '&radius=' + radius + '&username=' + this.user;
+		const response = await fetch(this.url + query, {
 			mode: 'cors',
 			credentials: 'omit',
-			method: 'GET'
-		})
-			.then(response => {
-				if (response.ok) {
-					return response.json();
-				}
-				throw new Error(response.status + ' ' + response.statusText);
-			})
-			.then(json => {
-				if (json.geonames.length === 0 && radius < this.radiusMax) {
-					return this.reverseGeocode(latLng, radius * 3);
-				}
-				return json.geonames;
-			})
-			.catch(error => {
-				alert('Reverse geocoding failed: ' + error);
-			});
+			method: 'GET',
+			signal
+		});
+		if (!response.ok) {
+			throw new Error(response.status + ' ' + response.statusText);
+		}
+		const json = await response.json();
+		if (!json.geonames) {
+			// geonames reports errors such as an exceeded limit with status 200
+			throw new Error(json.status?.message || 'unexpected response from geonames');
+		}
+		const isEmpty = json.geonames.length === 0 && radius < this.radiusMax;
+
+		return isEmpty ? this.reverseGeocode(position, signal, radius * 3) : json.geonames;
 	}
 
 	/**

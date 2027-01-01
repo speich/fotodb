@@ -28,6 +28,10 @@
     width: 8rem;
 }
 
+.FileExplorer .dir img {
+    width: auto;
+}
+
 .FileExplorer a {
     text-decoration: none;
 }

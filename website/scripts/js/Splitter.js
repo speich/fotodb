@@ -9,12 +9,10 @@
 export class Splitter {
 	constructor() {
 		this.lastX = 0;
-		this.origX = null;		// default width of leftEl
 		this.eventRef1 = null;		// Stores reference for event removal in endDrag method
 		this.leftEl = null;		// element left of resize handle
 		this.rightEl = null;	// element right of resize handle
 		this.vertical = false;	// vertical splitter resizes height instead of width
-		this.open = true;		// left pane open/closed
 	}
 
 	/**
@@ -36,14 +34,14 @@ export class Splitter {
 			window.addEventListener('mousemove', this.eventRef1, false);
 		}, false);
 		window.addEventListener('mouseup', () => { this.endDrag(); }, false);
-		this.handle.addEventListener('dblclick', () => { this.close(); }, false);
-		this.origX = this.leftEl.style.width || this.leftEl.style.height || '';
+		this.handle.addEventListener('dblclick', () => { this.toggle(); }, false);
 		// true if the resized element follows the handle in DOM order (e.g. panel to the right)
 		this.reversed = !!(this.handle.compareDocumentPosition(this.leftEl) & Node.DOCUMENT_POSITION_FOLLOWING);
 	}
 
 	/**
 	 * Sets the width (or height) of the elements when dragging.
+	 * The size follows the mouse, so it has to be set as an inline style.
 	 * @param {MouseEvent} e
 	 */
 	drag(e) {
@@ -53,6 +51,7 @@ export class Splitter {
 		if (newSize < 50) {
 			newSize = 50;
 		}
+		this.leftEl.classList.remove(this.getCollapsedClass());
 		if (this.vertical) {
 			this.leftEl.style.height = newSize + 'px';
 		}
@@ -70,17 +69,17 @@ export class Splitter {
 	}
 
 	/**
-	 * Closes/opens the pane containing the handle.
+	 * Returns the css class of a collapsed pane (see layout.css).
+	 * @return {string}
 	 */
-	close() {
-		const sizeProp = this.vertical ? 'height' : 'width';
-		if (this.open) {
-			this.leftEl.style[sizeProp] = '4px';
-			this.open = false;
-		}
-		else {
-			this.leftEl.style[sizeProp] = this.origX;
-			this.open = true;
-		}
+	getCollapsedClass() {
+		return this.vertical ? 'collapsed-height' : 'collapsed-width';
+	}
+
+	/**
+	 * Closes the pane, or opens it again with its previous size.
+	 */
+	toggle() {
+		this.leftEl.classList.toggle(this.getCollapsedClass());
 	}
 }

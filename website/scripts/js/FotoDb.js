@@ -32,6 +32,9 @@ export class FotoDb {
     this.curImgId = null;	// id of the image currently open (null if not yet saved)
     this.current = { media: null, id: null, dirty: false };	// currently selected image in the explorer
     this.arrFld = [];		// [field id, section] of form fields saved to Image
+    this.pendingRequests = new AbortController();	// cancels the requests of the selected image
+    this.pendingLookup = new AbortController();	// cancels the reverse geocoding
+    this.loadedCountryId = '';	// country the location select is filtered by
   }
 
   /**
@@ -48,9 +51,9 @@ export class FotoDb {
       ['Public', 'Image']
     ];
 
-    this.mapTool = new GoogleMap(window.gmapsApiKey || '');
-    this.mapTool.init();
-    this.initGmaps();
+    // the app also has to work if the map is slow or not available at all
+    this.mapTool = new GoogleMap();
+    this.initMap().catch(error => console.log('Google Maps is not available', error));
 
     this.fotoDb = new DbForm(this.arrFld, this, this.apiUrl);
     this.fotoDb.init('FrmDbFoto');
@@ -65,9 +68,10 @@ export class FotoDb {
     this.initMapEvents();
     this.initKeyEvents();
 
-    // load last image from url hash if any
+    // load last image from url hash if any, the explorer links it to its row once the folder is loaded
     const hash = window.location.hash.replace('#', '');
-    if (hash && /^\d+$/.test(hash)) {
+    if (/^\d+$/.test(hash)) {
+      this.current.id = hash;
       this.loadImageById(hash);
     }
     // open first folder (explorer scrolls to the image from the hash once loaded)
@@ -80,17 +84,41 @@ export class FotoDb {
    * @param {string} id
    */
   tabChanged(id) {
-    if (id !== 'Tab2') { return; }
-    const mapTool = this.mapTool;
-    if (!mapTool || !mapTool.map || !mapTool.gmaps) { return; }
-    const lat = document.getElementById('ImgLat').value;
-    const lng = document.getElementById('ImgLng').value;
-    mapTool.clearMarkers();
-    if (lat === '' || lng === '') { return; }
-    const point = new mapTool.gmaps.LatLng(lat, lng);
-    mapTool.addMarker({ position: point, img: document.getElementById('ImgPreview').src }, 'image');
-    mapTool.map.setCenter(point);
-    mapTool.map.setZoom(10);
+    if (id === 'Tab2') {
+      this.showImageOnMap(10);
+    }
+  }
+
+  /**
+   * Show the image at its coordinates on the map, or remove the previous one if it has none.
+   * @param {number} [zoomLevel] keep the current zoom level if omitted
+   */
+  showImageOnMap(zoomLevel) {
+    const position = this.getImgPosition();
+    this.mapTool.clearMarkers();
+    if (position) {
+      this.mapTool.addMarker({ position: position, img: document.getElementById('ImgPreview').src }, 'image');
+      this.mapTool.centerMap(position, zoomLevel);
+    }
+  }
+
+  /**
+   * Returns the coordinates in the form.
+   * @returns {{lat: number, lng: number}|null} null if they are missing or not numeric
+   */
+  getImgPosition() {
+    const values = ['ImgLat', 'ImgLng'].map(id => document.getElementById(id).value.trim());
+    const [lat, lng] = values.map(Number);
+    const isValid = values.every(value => value !== '') && Number.isFinite(lat) && Number.isFinite(lng);
+    return isValid ? { lat: lat, lng: lng } : null;
+  }
+
+  /**
+   * Returns true if there are no coordinates in the form at all.
+   * @returns {boolean}
+   */
+  hasEmptyCoordinates() {
+    return ['ImgLat', 'ImgLng'].every(id => document.getElementById(id).value.trim() === '');
   }
 
   initSplitters() {
@@ -143,19 +171,40 @@ export class FotoDb {
         if (!img || img.closest('.dir') || img.parentElement.classList.contains('dir') || img.src.indexOf('folder.gif') > -1) {
           return;
         }
-        if (!(e.target.tagName === 'IMG' && e.target.dataset.id) && row) {
+        if (row) {
           this.selectImage(img);
+          this.explorer.highlightRow(row);
         }
-        if (row) { this.explorer.highlightRow(row); }
       }, false);
     }
 
     // the image in the url hash is selected (loads form + preview)
     const hash = window.location.hash.replace('#', '');
     const hashImg = hash ? this.explorer.parEl.querySelector('img[data-id="' + hash + '"]') : null;
-    if (hashImg && this.current.media !== hashImg) {
+    if (hashImg && String(this.current.id) === hash) {
+      this.current.media = hashImg;	// already loaded, only the explorer was rendered anew
+    } else if (hashImg) {
       this.selectImage(hashImg);
     }
+  }
+
+  /**
+   * Cancel all requests of the previously selected image, so that late results do not end up in the form of the next one.
+   */
+  cancelRequests() {
+    clearTimeout(this.exifTimer);
+    clearTimeout(this.lookupTimer);
+    this.pendingRequests.abort();
+    this.pendingLookup.abort();
+    this.pendingRequests = new AbortController();
+  }
+
+  /**
+   * Log an error unless it was caused by canceling a request.
+   * @param {Error} error
+   */
+  logError(error) {
+    if (error.name !== 'AbortError') { console.log(error); }
   }
 
   /**
@@ -167,6 +216,7 @@ export class FotoDb {
    */
   selectImage(img) {
     const imgId = img.dataset.id ? img.dataset.id : null;
+    this.cancelRequests();
     this.current = { media: img, id: imgId, dirty: false };
     this.curImgId = imgId;
     this.fotoDb.setCurImgId(this.curImgId);
@@ -180,6 +230,7 @@ export class FotoDb {
     } else {
       // unsaved image: show a blank form, load exif and let the user fill in details
       this.resetForm();
+      this.showImageOnMap();
       this.loadExif(img.src);
       document.getElementById('ImgFolder').value = this.folderFromSrc(img.src);
       document.getElementById('ImgName').value = this.nameFromSrc(img.src);
@@ -192,7 +243,7 @@ export class FotoDb {
    * @param {string|number} id
    */
   loadImageById(id) {
-    fetch(this.apiUrl + '/images/' + id)
+    fetch(this.apiUrl + '/images/' + id, { signal: this.pendingRequests.signal })
       .then(response => {
         if (!response.ok) {
           throw new Error(response.status + ' ' + response.statusText);
@@ -202,14 +253,13 @@ export class FotoDb {
       .then(doc => {
         this.curImgId = doc.Image.Id;
         this.fotoDb.setCurImgId(doc.Image.Id);
-        this.fotoDb.fill(doc);
         const src = doc.Image.ImgPath || this.imgSrcFromDoc(doc);
         document.getElementById('ImgPreview').src = src;
+        this.fotoDb.fill(doc);
         this.loadExif(src);
+        this.lookupLocations();
       })
-      .catch(error => {
-        console.log(error);
-      });
+      .catch(error => this.logError(error));
   }
 
   imgSrcFromDoc(doc) {
@@ -223,26 +273,18 @@ export class FotoDb {
   loadExif(imgSrc) {
     // debounce: quick navigation through images only loads exif for the image that stays >500ms
     clearTimeout(this.exifTimer);
-    if (this.exifAbort) {
-      this.exifAbort.abort();
-      this.exifAbort = null;
-    }
+    const signal = this.pendingRequests.signal;
     const path = new URL(imgSrc, window.location.href).pathname.replace('/dbprivate/images', '');
     const panel = document.getElementById('PanelExif');
     this.exifTimer = setTimeout(() => {
-      const ctrl = new AbortController();
-      this.exifAbort = ctrl;
-      fetch(this.exifUrl + '?img=' + encodeURIComponent(path), { signal: ctrl.signal })
+      fetch(this.exifUrl + '?img=' + encodeURIComponent(path), { signal: signal })
         .then(response => response.ok ? response.json() : null)
         .then(data => {
-          if (this.exifAbort === ctrl) { this.exifAbort = null; }
           this.renderExif(data, panel);
           this.setDateOriginalFromExif(data);
           this.setCoordinatesFromExif(data);
         })
-        .catch(error => {
-          if (error.name !== 'AbortError') { console.log(error); }
-        });
+        .catch(error => this.logError(error));
     }, 500);
   }
 
@@ -262,12 +304,29 @@ export class FotoDb {
     }
   }
 
+  /**
+   * Use the exif position for an image without coordinates and look up its locations.
+   * Existing coordinates are never overwritten, they might have been corrected manually on the map.
+   * @param {object|null} data
+   */
   setCoordinatesFromExif(data) {
-    if (!data) return;
+    const position = this.readExifPosition(data);
+    if (position && this.hasEmptyCoordinates()) {
+      this.mapTool.clearMarkers();
+      this.mapTool.setImgCoordinates(position);
+      this.lookupLocations(0);	// loading exif data is already debounced
+    }
+  }
 
-    const comp = data.Composite || {};
-    const xmp = data.XMP || {};
-    const exif = data.EXIF || {};
+  /**
+   * Read the position from the exif data.
+   * @param {object|null} data
+   * @returns {{lat: number, lng: number}|null}
+   */
+  readExifPosition(data) {
+    const comp = data?.Composite || {};
+    const xmp = data?.XMP || {};
+    const exif = data?.EXIF || {};
     let lat, lng;
 
     if (comp.GPSLatitude != null && comp.GPSLongitude != null) {          // 1
@@ -283,12 +342,60 @@ export class FotoDb {
       if (/^W/i.test(exif.GPSLongitudeRef || '')) lng = -Math.abs(lng);
     }
 
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
-      this.mapTool.clearMarkers();
-      this.mapTool.setImgCoordinates(new this.mapTool.gmaps.LatLng(lat, lng));
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat: lat, lng: lng } : null;
+  }
+
+  /**
+   * Look up the places near the image if it has coordinates but no locations yet.
+   * Debounced: quick navigation through images only queries the one that stays selected.
+   * Cancels a previous lookup in any case, since its result belongs to the previous content of the form.
+   * @param {number} [delay] milliseconds to wait
+   */
+  lookupLocations(delay = 500) {
+    const position = this.getImgPosition();
+    clearTimeout(this.lookupTimer);
+    this.pendingLookup.abort();
+    if (position && document.getElementById('Locations').childElementCount === 0) {
+      this.lookupTimer = setTimeout(() => {
+        this.geocodeLocations(position).catch(error => this.logError(error));
+      }, delay);
     }
   }
 
+  /**
+   * Add the places near a position to the locations. Cancels a previous lookup.
+   * @param {{lat: number, lng: number}} position
+   * @returns {Promise<void>} rejects if the lookup fails or is canceled
+   */
+  async geocodeLocations(position) {
+    clearTimeout(this.lookupTimer);
+    this.pendingLookup.abort();
+    this.pendingLookup = new AbortController();
+    const geonames = await this.mapTool.reverseGeocode(position, this.pendingLookup.signal);
+    if (geonames.length) {
+      this.fotoDb.updateLocation(geonames);
+    }
+  }
+
+  /**
+   * Move the image to the position clicked on the map.
+   * Replaces the places found for the previous position, but keeps the ones entered or saved by the user.
+   * @param {{lat: number, lng: number}} position
+   */
+  relocateImage(position) {
+    this.mapTool.clearMarkers();
+    this.mapTool.setImgCoordinates(position);
+    document.querySelectorAll('#Locations > [data-geocoded]').forEach(el => el.remove());
+    this.geocodeLocations(position).catch(error => {
+      if (error.name !== 'AbortError') { alert('Reverse geocoding failed: ' + error); }
+    });
+  }
+
+  /**
+   * Parse a coordinate such as 9.553278, "+9.553278" or "83.809240 W" into signed degrees.
+   * @param {string|number} v
+   * @returns {number} NaN if it can not be parsed
+   */
   parseCoord(v) {
     if (typeof v === 'number') return v;
     const m = String(v ?? '').trim().match(/^([+-]?\d+(?:\.\d+)?)\s*([NSEW])?$/i);
@@ -356,27 +463,28 @@ export class FotoDb {
   }
 
   /**
-   * Reset the form fields to blank values.
+   * Reset the form fields to blank values and the select fields to their default.
+   * The explorer is part of the form, but its settings are kept.
    */
   resetForm() {
     const form = this.fotoDb.getFormEl();
     if (!form) {
       return;
     }
-    ['input', 'textarea'].forEach(tag => {
-      const els = form.getElementsByTagName(tag);
-      for (let i = 0; i < els.length; i++) {
-        if (els[i].type === 'checkbox') {
-          els[i].checked = false;
-        } else if (els[i].type !== 'button') {
-          els[i].value = '';
-        }
+    Array.from(form.elements).filter(el => !el.closest('#PanelExplorer')).forEach(el => {
+      if (el.type === 'checkbox') {
+        el.checked = false;
+      } else if (el.nodeName === 'SELECT') {
+        Array.from(el.options).forEach(option => { option.selected = option.defaultSelected; });
+      } else if (el.type !== 'button') {
+        el.value = '';
       }
     });
     this.removeLocationElements();
     this.clearKeyword();
     this.removeSpeciesElements();
     this.updateImgPath();
+    this.reloadLocation();
   }
 
   /**
@@ -392,6 +500,7 @@ export class FotoDb {
 
   initFormEvents() {
     document.getElementById('FncSaveImg').addEventListener('click', () => this.fotoDb.saveAll(), false);
+    document.getElementById('ImgPreview').addEventListener('click', () => this.zoomImage(), false);
 
     const deselect = document.getElementById('DeselectTheme');
     if (deselect) {
@@ -500,10 +609,17 @@ export class FotoDb {
           },
           transform: data => {
             const arr = Array.isArray(data) ? data : (data && Array.isArray(data.hits) ? data.hits : []);
-            arr.forEach(s => { s._display = s[col] || s.NameDe; });
-            return arr;
+            // not every species has a name in all languages
+            return arr.map(s => ({
+              ...s,
+              NameDe: s.NameDe || '',
+              NameEn: s.NameEn || '',
+              NameLa: s.NameLa || '',
+              _display: s[col] || s.NameDe || s.NameLa
+            }));
           },
-          keys: ['NameDe', 'NameEn', 'NameLa', '_display']
+          keys: ['_display', 'NameDe', 'NameEn', 'NameLa'],	// the first key must not be empty
+          identity: s => s.Id	// different species can have the same name
         },
         display: s => s._display,
         templates: {
@@ -514,19 +630,45 @@ export class FotoDb {
         preventSubmit: true,
         autoSelect: false,
         onSubmit: (evt, selected) => {
-          if (!selected) { return; }
-          this.setSpeciesNames(selected);
+          if (selected) {
+            this.setSpeciesNames(selected);
+          } else {
+            this.addTypedSpecies(el.value.trim(), col);
+          }
         }
       });
     });
     // pressing enter or changing the sex field jumps to the German name field
+    // note: has to be keydown, because the keyup of the enter key adding a species already ends up here
     const sex = document.getElementById('SpeciesSexId');
     if (sex) {
-      sex.addEventListener('keyup', evt => {
-        if (evt.key === 'Enter') { document.getElementById('SpeciesNameDe').focus(); }
+      sex.addEventListener('keydown', evt => {
+        if (evt.key === 'Enter' && !evt.repeat) {
+          evt.preventDefault();
+          document.getElementById('SpeciesNameDe').focus();
+        }
       }, false);
       sex.addEventListener('change', () => document.getElementById('SpeciesNameDe').focus(), false);
     }
+  }
+
+  /**
+   * Add the species typed into a name field without selecting a suggestion.
+   * Only adds it if it is unambiguous, e.g. the name matches exactly or there is only one hit.
+   * @param {string} name
+   * @param {string} col name of the column to search: NameDe, NameEn or NameLa
+   */
+  addTypedSpecies(name, col) {
+    if (name === '') { return; }
+    // high limit, because the exact name might be sorted behind many partial matches
+    fetch(this.apiUrl + '/species?limit=500&q=' + encodeURIComponent(name) + '&col=' + col, { signal: this.pendingRequests.signal })
+      .then(response => response.json())
+      .then(items => {
+        const exact = items.filter(s => (s[col] || '').toLowerCase() === name.toLowerCase());
+        const matches = exact.length ? exact : items;
+        if (matches.length === 1) { this.setSpeciesNames(matches[0]); }
+      })
+      .catch(error => this.logError(error));
   }
 
   /**
@@ -549,65 +691,49 @@ export class FotoDb {
     if (sex) { sex.focus(); }
   }
 
-  initGmaps() {
-    // waits for the async google map api (bootstrap script in default.php) and initializes the map
-    const start = () => {
-      this.mapTool.gmaps = google.maps;
-      this.initMapOnce();
-    };
-    if (window.google && google.maps && google.maps.Map) {
-      start();
-    } else if (window.google && google.maps && google.maps.importLibrary) {
-      google.maps.importLibrary('maps').then(start).catch(e => console.log(e));
-    }
+  /**
+   * Create the map. It is available later than the rest of the app.
+   * @returns {Promise<void>} rejects if Google Maps can not be loaded
+   */
+  async initMap() {
+    await this.mapTool.init('map-container');
+    this.mapTool.map.addListener('contextmenu', evt => this.relocateImage(evt.latLng.toJSON()));
+    this.showImageOnMap(11);
   }
 
   /**
-   * Create the map and bind map events. Called once the Maps API is available.
+   * Bind the events of the address search.
    */
-  initMapOnce() {
-    if (this.mapTool.map) { return; }
-    this.mapTool.initMap('map-container');
-    if (!this.mapTool.map) { return; }
-    const map = this.mapTool.map;
-
-    map.addListener('contextmenu', evt => {
-      const mapTool = this.mapTool;
-      mapTool.clearMarkers();
-      mapTool.setImgCoordinates(evt.latLng);
-      mapTool.reverseGeocode(evt.latLng).then(result => {
-        if (result && result.length) { this.fotoDb.updateLocation(result); }
-      });
-    });
-
-    const addr = document.getElementById('MapAddress');
-    if (addr) {
-      addr.addEventListener('keydown', evt => {
-        if (evt.key === 'Enter' && addr.value) {
-          this.mapTool.findAddress(addr.value, 16);
-        }
-      }, false);
-    }
-
-    // center on current image coordinates if any
-    const lat = document.getElementById('ImgLat').value;
-    const lng = document.getElementById('ImgLng').value;
-    if (lat !== '' && lng !== '') {
-      const point = new this.mapTool.gmaps.LatLng(lat, lng);
-      map.setCenter(point);
-      map.setZoom(11);
-    }
-  }
-
   initMapEvents() {
-    const find = document.getElementById('MapFindAddress');
-    if (!find) { return; }
-    find.addEventListener('click', () => {
-      const addr = document.getElementById('MapAddress').value;
-      if (addr && this.mapTool && this.mapTool.map) {
-        this.mapTool.findAddress(addr, 12);
+    const addr = document.getElementById('MapAddress');
+    addr.addEventListener('keydown', evt => {
+      if (evt.key === 'Enter' && addr.value) {
+        this.mapTool.findAddress(addr.value, 16);
       }
     }, false);
+    document.getElementById('MapFindAddress').addEventListener('click', () => {
+      if (addr.value) {
+        this.mapTool.findAddress(addr.value, 12);
+      }
+    }, false);
+  }
+
+  /**
+   * Show the preview image in full screen until it is clicked.
+   */
+  zoomImage() {
+    if (!this.current.media && !this.curImgId) { return; }
+    const overlay = document.createElement('div');
+    overlay.className = 'ImgFullScreen';
+    const img = document.createElement('img');
+    img.src = document.getElementById('ImgPreview').src;
+    const cell = document.createElement('div');
+    cell.append(img);
+    const table = document.createElement('div');
+    table.append(cell);
+    overlay.append(table);
+    overlay.addEventListener('click', () => overlay.remove(), false);
+    document.body.append(overlay);
   }
 
   initKeyEvents() {
@@ -651,36 +777,33 @@ export class FotoDb {
         if (this.isTextSelected(evt.target)) { break; }
         evt.stopPropagation();
         evt.preventDefault();
-      {
-        // do not overwrite a date taken from exif with an old copied value
-        const date = document.getElementById('ImgDateOriginal');
-        this.copiedDate = date ? date.value : '';
         this.copiedDoc = this.fotoDb.saveJson();
-      }
         break;
       case 'v':
         if (this.isTextSelected(evt.target)) { break; }
         evt.stopPropagation();
         evt.preventDefault();
-        if (!this.copiedDoc) {
-          alert('Please copy first.');
-          break;
-        }
-      {
-        // keep date taken from exif and coordinates from exif if the copied image had none
-        const date = document.getElementById('ImgDateOriginal');
-        const keepDate = date && date.value !== '' ? date.value : null;
-        const lat = document.getElementById('ImgLat');
-        const lng = document.getElementById('ImgLng');
-        const keepLat = lat && lat.value !== '' ? lat.value : null;
-        const keepLng = lng && lng.value !== '' ? lng.value : null;
-        this.fotoDb.fill(this.copiedDoc);
-        if (keepDate !== null) { date.value = keepDate; }
-        if (keepLat !== null) { lat.value = keepLat; }
-        if (keepLng !== null) { lng.value = keepLng; }
-      }
+        this.pasteDoc();
         break;
     }
+  }
+
+  /**
+   * Fill the form with the copied data.
+   * Keeps what belongs to the image itself: path, dates and, if it has any, coordinates.
+   */
+  pasteDoc() {
+    if (!this.copiedDoc) {
+      alert('Please copy first.');
+      return;
+    }
+    const image = { ...this.copiedDoc.Image };
+    const keptFields = ['ImgFolder', 'ImgName', 'DateAdded', 'LastChange'];
+    if (document.getElementById('ImgDateOriginal').value !== '') { keptFields.push('ImgDateOriginal'); }
+    if (!this.hasEmptyCoordinates()) { keptFields.push('ImgLat', 'ImgLng'); }
+    keptFields.forEach(id => { delete image[id]; });
+    this.fotoDb.fill({ ...this.copiedDoc, Image: image });
+    this.lookupLocations();
   }
 
   /**
@@ -714,24 +837,8 @@ export class FotoDb {
         return response.json();
       })
       .then(() => {
-        const elImg = document.getElementById(imgId);
-        let nextImg = null;
-        if (elImg) {
-          const tr = elImg.closest('tr');
-          // select the previous image (or next if it is the first)
-          const nextTr = tr.previousElementSibling && !tr.previousElementSibling.classList.contains('dir')
-            ? tr.previousElementSibling
-            : (tr.nextElementSibling && !tr.nextElementSibling.classList.contains('dir') ? tr.nextElementSibling : null);
-          if (nextTr) {
-            nextImg = nextTr.getElementsByTagName('img')[0] || null;
-          }
-          if (deleteFile) {
-            tr.remove();
-          } else {
-            elImg.parentElement.className = 'MarkOpen';
-            delete elImg.dataset.id;
-          }
-        }
+        this.cancelRequests();
+        const nextImg = this.updateDeletedRow(imgId, deleteFile);
         this.curImgId = null;
         this.fotoDb.setCurImgId(null);
         this.current = { media: null, id: null, dirty: false };
@@ -739,12 +846,12 @@ export class FotoDb {
         this.resetForm();
         this.fotoDb.enableFields();
         this.explorer.parEl.querySelectorAll('tr.selected').forEach(r => r.classList.remove('selected'));
+        // remove the deleted image from the url, the next one might not have an id
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
         if (nextImg) {
           this.explorer.highlightRow(nextImg.closest('tr'));
           this.selectImage(nextImg);
           this.explorer.scrollImgToCenter(nextImg);
-        } else {
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
         }
       })
       .catch(error => {
@@ -753,6 +860,31 @@ export class FotoDb {
         this.fotoDb.enableFields();
       });
     return true;
+  }
+
+  /**
+   * Update the explorer after an image was deleted: remove its row if there is no image file (anymore),
+   * otherwise mark the image as not being in the database.
+   * @param {string|number} imgId
+   * @param {boolean} deleteFile the image file was deleted as well
+   * @returns {HTMLImageElement|null} image to select next: the previous one, or the next one if it was the first
+   */
+  updateDeletedRow(imgId, deleteFile) {
+    const img = this.explorer.parEl.querySelector('img[data-id="' + imgId + '"]');
+    const row = img ? img.closest('tr') : null;	// only the file explorer has rows
+    let nextImg = null;
+    if (row) {
+      const nextRow = [row.previousElementSibling, row.nextElementSibling]
+        .find(el => el && !el.classList.contains('dir'));
+      nextImg = nextRow ? nextRow.querySelector('img') : null;
+      if (deleteFile || img.parentElement.classList.contains('MarkMissing')) {
+        row.remove();
+      } else {
+        img.parentElement.className = 'MarkOpen';
+        delete img.dataset.id;
+      }
+    }
+    return nextImg;
   }
 
   nextImage() {
@@ -798,21 +930,33 @@ export class FotoDb {
     // avoid duplicates
     const existing = cont.getElementsByTagName('div');
     for (let i = 0; i < existing.length; i++) {
-      if (existing[i].getAttribute('data-name') === name) {
+      if (existing[i].dataset.name === name) {
         return;
       }
     }
     const div = document.createElement('div');
-    div.setAttribute('data-id', id || '');
-    div.setAttribute('data-name', name);
+    div.dataset.id = id || '';
+    div.dataset.name = name;
     div.textContent = name;
-    div.appendChild(Object.assign(document.createElement('a'), { textContent: '×', href: '#' }));
-    div.lastChild.className = 'remove';
-    div.getElementsByTagName('a')[0].addEventListener('click', e => {
-      e.preventDefault();
-      div.remove();
-    }, false);
+    this.appendRemoveLink(div);
     cont.appendChild(div);
+  }
+
+  /**
+   * Append a link that removes the entry from its list.
+   * @param {HTMLElement} entry
+   */
+  appendRemoveLink(entry) {
+    const link = document.createElement('a');
+    link.href = '#';
+    link.className = 'remove';
+    link.textContent = '×';
+    link.addEventListener('click', evt => {
+      evt.preventDefault();
+      evt.stopPropagation();	// do not trigger a click on the entry itself
+      entry.remove();
+    }, false);
+    entry.append(link);
   }
 
   /**
@@ -824,22 +968,21 @@ export class FotoDb {
   }
 
   /**
-   * Create an element in the locations list.
+   * Create an element in the locations list unless there is already one with the same name.
    * @param {string|number} id
    * @param {string} name
+   * @param {boolean} [isGeocoded] found by reverse geocoding, gets replaced if the image is moved on the map
    */
-  createLocationElements(id, name) {
+  createLocationElements(id, name, isGeocoded = false) {
     const cont = document.getElementById('Locations');
-    if (!cont || !name) { return; }
+    if (Array.from(cont.children).some(el => el.dataset.name === name)) { return; }
     const div = document.createElement('div');
-    div.setAttribute('data-id', id || '');
-    div.setAttribute('data-name', name);
+    div.dataset.id = id || '';
+    div.dataset.name = name;
+    if (isGeocoded) { div.dataset.geocoded = ''; }
     div.textContent = name;
-    div.addEventListener('click', () => {
-      if (this.mapTool && this.mapTool.map) {
-        this.mapTool.findAddress(name, 10);
-      }
-    }, false);
+    div.addEventListener('click', () => this.mapTool.findAddress(name, 10), false);
+    this.appendRemoveLink(div);
     cont.appendChild(div);
   }
 
@@ -853,9 +996,8 @@ export class FotoDb {
    */
   createSpeciesElements(id, nameDe, nameEn, nameLa, sexId, sexText) {
     const cont = document.getElementById('Species');
-    if (!cont) { return; }
     const div = document.createElement('div');
-    div.setAttribute('data-id', id || '');
+    div.dataset.id = id || '';
     const c1 = document.createElement('div');
     c1.textContent = nameDe || '';
     const c2 = document.createElement('div');
@@ -864,14 +1006,9 @@ export class FotoDb {
     c3.textContent = nameLa || '';
     const c4 = document.createElement('div');
     c4.textContent = sexText || '';
-    c4.setAttribute('data-sex-id', sexId || '');
-    const a = Object.assign(document.createElement('a'), { textContent: '×', href: '#' })
-    div.append(c1, c2, c3, c4, a);
-    div.lastChild.className = 'remove';
-    div.getElementsByTagName('a')[0].addEventListener('click', e => {
-      e.preventDefault();
-      div.remove();
-    }, false);
+    c4.dataset.sexId = sexId || '';
+    div.append(c1, c2, c3, c4);
+    this.appendRemoveLink(div);
     cont.appendChild(div);
   }
 
@@ -881,11 +1018,28 @@ export class FotoDb {
   }
 
   /**
-   * Reload the location select for the given country (not strictly needed if locations are a flat list).
-   * @param {string|number} countryId
+   * Load the locations of the selected country into the location select, or all locations if no country is selected.
+   * @param {boolean} [isForced] also reload if the country has not changed
    */
-  reloadLocation(countryId) {
-    // locations are stored in the document, the select just shows them; nothing to reload
+  reloadLocation(isForced = false) {
+    const countryId = document.getElementById('CountryId').value;
+    if (countryId === this.loadedCountryId && !isForced) { return; }
+    this.loadedCountryId = countryId;
+    fetch(this.apiUrl + '/locations?country=' + encodeURIComponent(countryId))
+      .then(response => {
+        if (!response.ok) {
+          throw new Error(response.status + ' ' + response.statusText);
+        }
+        return response.json();
+      })
+      .then(locations => {
+        // the country might have changed again in the meantime
+        if (countryId === this.loadedCountryId) {
+          const options = locations.map(location => new Option(location.Name, location.Id));
+          document.getElementById('Location').replaceChildren(...options);
+        }
+      })
+      .catch(error => this.logError(error));
   }
 
   /**

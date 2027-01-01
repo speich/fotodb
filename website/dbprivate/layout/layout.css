@@ -172,3 +172,12 @@ html, body {
 	background: #8f6e50;
 }
 
+/* panel collapsed by the Splitter class, has to win over the size set by dragging */
+.collapsed-width {
+	width: 4px !important;
+}
+
+.collapsed-height {
+	height: 4px !important;
+}
+

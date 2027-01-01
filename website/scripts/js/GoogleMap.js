@@ -3,39 +3,32 @@ import { GeonamesGeocoder } from './GeonamesGeocoder.js';
 /**
  * Google Map helper for FotoDB.
  * Uses the legacy google.maps API loaded by the page.
+ * The methods working on the map do nothing as long as the map is not available.
+ * Positions are plain {lat, lng} objects.
  */
 export class GoogleMap {
 
-	/**
-	 * @param {string} apiKey google maps api key
-	 */
-	constructor(apiKey) {
-		this.apiKey = apiKey;
-		this.gmaps = window.google && google.maps ? google.maps : null;
+	constructor() {
+		this.gmaps = null;	// google.maps, set when the map is ready
 		this.map = null;
 		this.mapLat = 45;	// initial map coordinates
 		this.mapLng = 12;
 		this.mapZoom = 5;	// initial map zoom
 		this.markers = [];
-		this.geocoder = null;
-	}
-
-	/**
-	 * Initialize the geocoder helper.
-	 */
-	init() {
 		this.geocoder = new GeonamesGeocoder();
 	}
 
 	/**
+	 * Load the Google Maps API and create the map.
+	 * Rejects if the API can not be loaded.
 	 * @param {string} mapId id of the map container element
+	 * @return {Promise<void>}
 	 */
-	initMap(mapId) {
-		if (!this.gmaps) {
-			return;
-		}
-		this.map = new this.gmaps.Map(document.getElementById(mapId), {
-			center: new this.gmaps.LatLng(this.mapLat, this.mapLng),
+	async init(mapId) {
+		const { Map } = await google.maps.importLibrary("maps");
+		this.gmaps = google.maps;
+		this.map = new Map(document.getElementById(mapId), {
+			center: { lat: this.mapLat, lng: this.mapLng },
 			zoom: this.mapZoom,
 			mapTypeId: this.gmaps.MapTypeId.HYBRID
 		});
@@ -43,33 +36,43 @@ export class GoogleMap {
 
 	/**
 	 * Use coordinates and radius to lookup geonames.
-	 * @param {google.maps.LatLng} latLng
-	 * @return {Promise}
+	 * @param {{lat: number, lng: number}} position
+	 * @param {AbortSignal} [signal] signal to cancel the lookup
+	 * @return {Promise<Array<Object>>}
 	 */
-	reverseGeocode(latLng) {
-		const marker = this.addMarker({ position: latLng }, 'throbber');
+	reverseGeocode(position, signal) {
+		const marker = this.addMarker({ position: position }, 'throbber');
 
-		return this.geocoder.reverseGeocode(latLng)
-			.then(geonames => {
-				marker.setMap(null);	// remove the loading icon
-				return geonames;
-			});
+		return this.geocoder.reverseGeocode(position, signal)
+			.finally(() => marker?.setMap(null));	// remove the loading icon
 	}
 
 	/**
 	 * Display image on map and set its coordinates in the form.
-	 * @param {google.maps.LatLng} latLng
+	 * @param {{lat: number, lng: number}} position
 	 */
-	setImgCoordinates(latLng) {
-		document.getElementById('ImgLat').value = latLng.lat();
-		document.getElementById('ImgLng').value = latLng.lng();
+	setImgCoordinates(position) {
+		document.getElementById('ImgLat').value = position.lat;
+		document.getElementById('ImgLng').value = position.lng;
 
 		const img = document.getElementById('ImgPreview');
 		if (img && img.src !== '') {
 			this.addMarker({
-				position: latLng,
+				position: position,
 				img: img.src
 			}, 'image');
+		}
+	}
+
+	/**
+	 * Center the map.
+	 * @param {{lat: number, lng: number}} position
+	 * @param {number} [zoomLevel] keep the current zoom level if omitted
+	 */
+	centerMap(position, zoomLevel) {
+		this.map?.setCenter(position);
+		if (zoomLevel) {
+			this.map?.setZoom(zoomLevel);
 		}
 	}
 
@@ -86,6 +89,9 @@ export class GoogleMap {
 	 * @param {Number} zoomLevel
 	 */
 	findAddress(address, zoomLevel) {
+		if (!this.map) {
+			return;
+		}
 		const geocoder = new this.gmaps.Geocoder();
 
 		geocoder.geocode({ address: address }, (results, status) => {
@@ -104,12 +110,11 @@ export class GoogleMap {
 	/**
 	 * Creates and returns a marker of given type.
 	 * Marker types are 'image', 'throbber', and 'crosshair'
-	 * @param {Object} data json
+	 * @param {{position: Object, img: string}} data
 	 * @param {String} type type of marker to create
 	 * @return {google.maps.Marker}
 	 */
 	createMarker(data, type) {
-		const latLng = data.position || new this.gmaps.LatLng(data.lat, data.lng);
 		let image;
 
 		switch (type) {
@@ -139,21 +144,23 @@ export class GoogleMap {
 
 		return new this.gmaps.Marker({
 			icon: image || null,
-			position: latLng,
-			map: data.map || this.map
+			position: data.position,
+			map: this.map
 		});
 	}
 
 	/**
 	 * Adds a marker to the map.
-	 * @param {Object} data json
+	 * @param {{position: Object, img: string}} data
 	 * @param {String} type type of marker to create
-	 * @return {google.maps.Marker}
+	 * @return {google.maps.Marker|null} null if the map is not available
 	 */
 	addMarker(data, type) {
-		const marker = this.createMarker(data, type);
+		const marker = this.map ? this.createMarker(data, type) : null;
 
-		this.markers.push(marker);
+		if (marker) {
+			this.markers.push(marker);
+		}
 		return marker;
 	}
 }
