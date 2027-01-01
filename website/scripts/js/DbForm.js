@@ -15,19 +15,31 @@ export class DbForm {
 	 * @param {Array} arrFld pairs of [form field id, section name] that are saved to the database
 	 * @param {FotoDb} fotoDb
 	 * @param {string} apiUrl url of the dbfunctions.php controller
+	 * @param {{species: SpeciesList, keywords: KeywordList, locations: LocationList}} lists
 	 */
-	constructor(arrFld, fotoDb, apiUrl) {
+	constructor(arrFld, fotoDb, apiUrl, { species, keywords, locations }) {
 		this.arrFld = arrFld;	// holds all form names, whose values should be saved to database
 		this.fotoDb = fotoDb;
 		this.apiUrl = apiUrl;
+		this.species = species;
+		this.keywords = keywords;
+		this.locations = locations;
 		this.curImgId = null;
 		this.el = null;
 	}
 
+	/**
+	 * Return the id of the image in the form.
+	 * @return {string|number|boolean} false if it is not in the database yet
+	 */
 	getCurImgId() {
 		return this.curImgId ? this.curImgId : false;
 	}
 
+	/**
+	 * Set the id of the image in the form.
+	 * @param {string|number|null} id
+	 */
 	setCurImgId(id) { this.curImgId = id; }
 
 	/**
@@ -105,42 +117,13 @@ export class DbForm {
 			}
 		}
 
-		// species, not all of them have a German name
-		byId('Species').querySelectorAll(':scope > [data-id]').forEach(row => {
-			const [nameDe, nameEn, nameLa, sex] = row.children;
-			doc.ScientificNames.push({
-				Id: row.dataset.id,
-				NameDe: nameDe.textContent,
-				NameEn: nameEn.textContent,
-				NameLa: nameLa.textContent,
-				SexId: sex.dataset.sexId,
-				SexText: sex.textContent
-			});
-		});
+		doc.ScientificNames = this.species.getItems();
+		doc.Keywords = this.keywords.getItems();
 
 		// locations
 		const country = byId('CountryId');
 		doc.Locations.CountryId = (country && country.selectedIndex > -1 && country.options[country.selectedIndex].value > -1) ? country.options[country.selectedIndex].value : '';
-		const locs = byId('Locations').getElementsByTagName('div');
-		for (let i = 0; i < locs.length; i++) {
-			const loc = locs[i];
-			if (!loc.dataset.name) {
-				continue;
-			}
-			doc.Locations.items.push({
-				Id: loc.dataset.id || '',
-				Name: loc.dataset.name
-			});
-		}
-
-		// keywords
-		const kws = byId('Keywords').getElementsByTagName('div');
-		for (let i = 0; i < kws.length; i++) {
-			doc.Keywords.push({
-				Id: kws[i].dataset.id || '',
-				NameDe: kws[i].dataset.name
-			});
-		}
+		doc.Locations.items = this.locations.getItems();
 
 		doc.Image.Id = this.getCurImgId() || '';
 		return doc;
@@ -185,9 +168,9 @@ export class DbForm {
 			return false;
 		}
 
-		this.fotoDb.removeLocationElements();
-		this.fotoDb.clearKeyword();
-		this.fotoDb.removeSpeciesElements();
+		this.locations.clear();
+		this.keywords.clear();
+		this.species.clear();
 
 		// simple fields
 		Object.keys(doc.Image).forEach(name => this.setField(name, doc.Image[name]));
@@ -195,23 +178,83 @@ export class DbForm {
 		// themes
 		this.setField('Theme', (doc.Themes || []).map(theme => theme.Id));
 
-		// species
-		(doc.ScientificNames || []).forEach(s => {
-			this.fotoDb.createSpeciesElements(s.Id, s.NameDe, s.NameEn, s.NameLa, s.SexId, s.SexText);
-		});
-
-		// locations
-		(doc.Locations && doc.Locations.items || []).forEach(l => {
-			this.fotoDb.createLocationElements(l.Id, l.Name);
-		});
-
-		// keywords
-		(doc.Keywords || []).forEach(k => {
-			this.fotoDb.setKeyword(k.Id, k.NameDe);
-		});
+		(doc.ScientificNames || []).forEach(species => this.species.add(species));
+		(doc.Locations && doc.Locations.items || []).forEach(location => this.locations.add(location));
+		(doc.Keywords || []).forEach(keyword => this.keywords.add(keyword));
 
 		this.fotoDb.showImageOnMap();
-		this.fotoDb.reloadLocation();	// locations select reflects the new country
+		this.locations.loadOptions();	// locations select reflects the new country
+	}
+
+	/**
+	 * Reset the form fields to blank values and the select fields to their default.
+	 * The explorer is part of the form, but its settings are kept.
+	 */
+	reset() {
+		Array.from(this.el.elements).filter(el => !el.closest('#PanelExplorer')).forEach(el => {
+			if (el.type === 'checkbox') {
+				el.checked = false;
+			}
+			else if (el.nodeName === 'SELECT') {
+				Array.from(el.options).forEach(option => { option.selected = option.defaultSelected; });
+			}
+			else if (el.type !== 'button') {
+				el.value = '';
+			}
+		});
+		this.locations.clear();
+		this.keywords.clear();
+		this.species.clear();
+		this.updateImgPath();
+		this.locations.loadOptions();
+	}
+
+	/**
+	 * Complete the form with what is known from a species: the title and the theme if they are not set yet.
+	 * Also sets the image to public.
+	 * @param {{NameDe: string, ThemeId: number}} species
+	 */
+	completeFromSpecies(species) {
+		const title = document.getElementById('ImgTitle');
+		const theme = document.getElementById('Theme');
+
+		if (title.value === '') {
+			title.value = species.NameDe;
+		}
+		// an image can have more than one theme
+		if (theme.value === '' && species.ThemeId) {
+			theme.value = species.ThemeId;
+		}
+		document.getElementById('Public').checked = true;
+	}
+
+	/**
+	 * Show the image folder/name as text in the info block above the form.
+	 */
+	updateImgPath() {
+		const parts = ['ImgFolder', 'ImgName'].map(id => document.getElementById(id).value);
+
+		document.getElementById('ImgPath').textContent = parts.filter(part => part !== '').join('/');
+	}
+
+	/**
+	 * Return the coordinates in the form.
+	 * @return {{lat: number, lng: number}|null} null if they are missing or not numeric
+	 */
+	getPosition() {
+		const values = ['ImgLat', 'ImgLng'].map(id => document.getElementById(id).value.trim());
+		const [lat, lng] = values.map(Number);
+		const isValid = values.every(value => value !== '') && Number.isFinite(lat) && Number.isFinite(lng);
+
+		return isValid ? { lat: lat, lng: lng } : null;
+	}
+
+	/**
+	 * Return true if there are no coordinates in the form at all.
+	 * @return {boolean}
+	 */
+	hasEmptyCoordinates() {
+		return ['ImgLat', 'ImgLng'].every(id => document.getElementById(id).value.trim() === '');
 	}
 
 	/**
@@ -233,7 +276,7 @@ export class DbForm {
 				else {
 					fld.value = (value === null || value === undefined) ? '' : value;
 					if (name === 'ImgFolder' || name === 'ImgName') {
-						this.fotoDb.updateImgPath();
+						this.updateImgPath();
 					}
 				}
 				break;
@@ -327,7 +370,7 @@ export class DbForm {
 					this.fotoDb.current.dirty = false;
 					this.fill(result);
 				}
-				this.fotoDb.reloadLocation(true);	// saving might have added new locations
+				this.locations.loadOptions(true);	// saving might have added new locations
 				this.enableFields();
 			})
 			.catch(error => {
@@ -342,7 +385,7 @@ export class DbForm {
 	 */
 	checkFlds() {
 		// only check if country is selected if at least a location is set
-		if (document.getElementById('Locations').childElementCount > 0) {
+		if (!this.locations.isEmpty()) {
 			const el = document.getElementById('CountryId');
 			if (el.value === '') {
 				alert('Please select a country for your locations');
@@ -383,25 +426,5 @@ export class DbForm {
 				fields[i].disabled = false;
 			}
 		});
-	}
-
-	/**
-	 * Populate locations part of form from reverse geocoding result.
-	 * @param {Array} geonames
-	 */
-	updateLocation(geonames) {
-		const geocoder = this.fotoDb.mapTool.geocoder;
-		const el = document.getElementById('CountryId');
-
-		geonames.flatMap((geoname, i) => [geocoder.getName(geonames, i), geocoder.getAdminName1(geonames, i)])
-			.filter(name => name)	// not every place belongs to an administrative division
-			.forEach(name => this.fotoDb.createLocationElements('', name, true));
-
-		const country = geocoder.getCountry(geonames, 0);
-		const option = Array.from(el.options).find(option => option.text === country);
-		if (option) {
-			option.selected = true;
-			this.fotoDb.reloadLocation();
-		}
 	}
 }
