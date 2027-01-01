@@ -52,10 +52,10 @@ export class GoogleMap {
 	 * @param {{lat: number, lng: number}} position
 	 */
 	setImgCoordinates(position) {
-		document.getElementById('ImgLat').value = position.lat;
-		document.getElementById('ImgLng').value = position.lng;
+		document.getElementById('latitude').value = position.lat;
+		document.getElementById('longitude').value = position.lng;
 
-		const img = document.getElementById('ImgPreview');
+		const img = document.getElementById('image-preview');
 		if (img && img.src !== '') {
 			this.addMarker({
 				position: position,

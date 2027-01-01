@@ -16,13 +16,9 @@ label {
   float: left;
 }
 
-select[id=FilmTypeId] { width: 25rem; }
+.film-type { width: 25rem; }
 
-select[id=RatingId] { width: 3.5rem; }
-
-select[id=ImgDateManual] { width: 6.5rem; }
-
-select[id^=SpeciesSex] { width: 6.5rem; }
+.rating { width: 3.5rem; }
 
 input[type=checkbox] { width: 1rem; }
 
@@ -35,49 +31,42 @@ input[readonly] {
 }
 
 /* image info in the top right pane: path and dates */
-#ImgInfo {
+.image-info {
 	margin-bottom: 0.5rem;
 }
 
-#ImgPath {
+.image-path {
 	font-weight: bold;
 	word-break: break-all;
 	margin-bottom: 0.25rem;
 }
 
-.InfoRow {
+.info-row {
 	display: flex;
 	gap: 0.25rem;
 	align-items: baseline;
 }
 
-.InfoLabel {
+.info-label {
 	min-width: 12rem;
 	color: rgb(100, 100, 100);
 }
 
-.FldSpeciesList {
-	position: absolute;
-	display: none;
-	top: 0; left: 0;
-	height: 12.5rem;
-}
-
-#ImgTitle, #ImgDesc {
+.image-title, .image-description {
 	width: 15rem;
 }
 
-#ImgDesc {
+.image-description {
 	height: 5rem;
 }
 
-#DivSpeciesModule { 
+.species-section {
 	margin-bottom: 1rem;
 }
 
-#DivSpeciesModule label { float: none; }
+.species-section label { float: none; }
 
-.ContList {
+.entry-list {
 	margin: 0.45rem 0 0.45rem 0;
 	padding: 0.3rem 0.3rem 0.3rem 0.3rem;
 	border: 1px solid rgb(100,100,100);
@@ -85,59 +74,59 @@ input[readonly] {
 	border-radius: 0.6rem;
 }
 
-.ContList > div {
+.entry-list > div {
 	border-bottom: 1px solid grey;
 }
 
-.FldSpeciesFilter, .FldSpeciesList { width: 100%; box-sizing: border-box; }
+.species-name-input { width: 100%; box-sizing: border-box; }
 
-#DivSpeciesModule .SpeciesRow {
+.species-fields {
 	display: flex;
 	gap: 0.4rem;
 	align-items: flex-start;
 	margin-bottom: 0.4rem;
 }
 
-#DivSpeciesModule .SpeciesSex {
+.species-sex-field {
 	flex: 0 0 auto;
 	width: min-content;
 }
 
-#DivSpeciesModule .SpeciesSex select {
+.species-sex-field select {
 	width: auto;
 	min-width: 100%;
 }
 
-#DivSpeciesModule .SpeciesName {
+.species-name-field {
 	flex: 1 1 0;
 	min-width: 0;
 }
 
-#DivSpeciesModule .SpeciesName .typeahead-standalone {
+.species-name-field .typeahead-standalone {
 	width: 100%;
 }
 
-#DivSpeciesModule .SpeciesRow label {
+.species-fields label {
 	float: none;
 	width: auto;
 	white-space: nowrap;
 }
 
-#Theme { height: 12.5rem; }
-#Locations { width: 27rem; margin: 1rem 0 0 1rem; height: 9.5rem; }
-#Location { height: 17.5rem; }
-#Species { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) max-content auto; column-gap: 0.4rem; align-items: baseline; align-content: start; width: 100%; height: 10rem; box-sizing: border-box; }
-#Species > div {
+.theme { height: 12.5rem; }
+.location-list { width: 27rem; margin: 1rem 0 0 1rem; height: 9.5rem; }
+.known-locations { height: 17.5rem; }
+.species-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) max-content auto; column-gap: 0.4rem; align-items: baseline; align-content: start; width: 100%; height: 10rem; box-sizing: border-box; }
+.species-list > div {
 	display: contents;
 }
-#Species > div > div {
+.species-list > div > div {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	line-height: 1.4;
 	padding: 0.1rem 0;
 }
-#Species > div > div:nth-child(4) {
+.species-list > div > div:nth-child(4) {
 	white-space: nowrap;
 }
-#Keywords { width: 14rem; height: 10rem; }
+.keyword-list { width: 14rem; height: 10rem; }

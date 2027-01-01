@@ -10,7 +10,7 @@ export class ExifPanel {
 	 */
 	constructor(exifUrl) {
 		this.exifUrl = exifUrl;
-		this.el = document.getElementById('PanelExif');
+		this.el = document.getElementById('exif-panel');
 		this.loadTimer = null;
 		this.pendingRequest = new AbortController();
 		this.onLoad = null;	// called with the date and the position found in the exif data
@@ -57,11 +57,11 @@ export class ExifPanel {
 		this.el.replaceChildren();
 		if (data) {
 			const cont = document.createElement('div');
-			cont.className = 'ExifCont';
+			cont.className = 'exif-sections';
 			cont.append(...Object.keys(data).map(group => this.createSection(group, data[group])));
 			this.el.append(cont);
 		}
-		update.id = 'updateExif';
+		update.className = 'update-exif';
 		update.textContent = 'update exif';
 		update.addEventListener('click', () => this.onUpdate?.(), false);
 		this.el.append(update);
@@ -85,7 +85,7 @@ export class ExifPanel {
 		else if (values && typeof values === 'object') {
 			rows = Object.entries(values);
 		}
-		section.className = 'ExifSection';
+		section.className = 'exif-section';
 		heading.textContent = name;
 		table.append(...rows.map(cells => this.createRow(cells)));
 		section.append(heading, table);

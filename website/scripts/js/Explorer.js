@@ -73,7 +73,7 @@ export class Explorer {
 		}
 		if (this.type === 'File') {
 			const table = document.createElement('table');
-			table.className = 'FileExplorer';
+			table.className = 'file-explorer';
 			data.items.forEach(item => {
 				const tr = document.createElement('tr');
 				if (item.type === 'Dir') {
@@ -99,7 +99,7 @@ export class Explorer {
 						img.dataset.id = item.img.id;
 					}
 					const td = document.createElement('td');
-					td.className = item.state === 'done' ? 'MarkDone' : (item.state === 'missing' ? 'MarkMissing' : 'MarkOpen');
+					td.className = 'state-' + item.state;	// state-done, state-open or state-missing
 					td.append(img);
 					const td2 = document.createElement('td');
 					const caption = [];
@@ -122,14 +122,14 @@ export class Explorer {
 		}
 		else {
 			const div = document.createElement('div');
-			div.className = 'ImgExplorer';
+			div.className = 'image-explorer';
 			div.append(data.current);
 			data.items.forEach(item => {
 				if (item.type === 'Dir') {
 					return;
 				}
 				const el = document.createElement('div');
-				el.className = item.state === 'done' ? 'Done' : 'NotDone';
+				el.className = item.state === 'done' ? 'done' : 'not-done';
 				const img = document.createElement('img');
 				img.src = item.path + item.name;
 				if (item.img.id) {

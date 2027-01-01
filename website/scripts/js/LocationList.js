@@ -14,9 +14,9 @@ export class LocationList {
 	constructor(apiUrl, mapTool) {
 		this.apiUrl = apiUrl;
 		this.mapTool = mapTool;
-		this.list = new EntryList('Locations');
-		this.select = document.getElementById('Location');	// known places to choose from
-		this.country = document.getElementById('CountryId');
+		this.list = new EntryList('location-list');
+		this.select = document.getElementById('known-locations');	// known places to choose from
+		this.country = document.getElementById('country');
 		this.loadedCountryId = '';	// country the known places are filtered by
 		this.lookupTimer = null;
 		this.pendingLookup = new AbortController();	// cancels the reverse geocoding
@@ -26,7 +26,7 @@ export class LocationList {
 	 * Bind the events: enter adds the typed name, enter or double click adds the selected place.
 	 */
 	init() {
-		const input = document.getElementById('LocationName');
+		const input = document.getElementById('location-name');
 
 		input.addEventListener('keydown', evt => {
 			if (evt.key === 'Enter' && input.value) {

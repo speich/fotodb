@@ -1,5 +1,6 @@
 /**
  * Form handling for FotoDB: reads and writes the JSON document exchanged with the server.
+ * The name attributes of the form fields are the keys of the document, and thereby the names of the database columns.
  *
  * Document shape:
  * {
@@ -12,7 +13,7 @@
  */
 export class DbForm {
 	/**
-	 * @param {Array} arrFld pairs of [form field id, section name] that are saved to the database
+	 * @param {Array} arrFld pairs of [form field name, section name] that are saved to the database
 	 * @param {FotoDb} fotoDb
 	 * @param {string} apiUrl url of the dbfunctions.php controller
 	 * @param {{species: SpeciesList, keywords: KeywordList, locations: LocationList}} lists
@@ -51,33 +52,20 @@ export class DbForm {
 	}
 
 	/**
-	 * Set form element reference.
-	 * @param {string} formName
+	 * Set the form element.
+	 * @param {string} id
 	 */
-	setFormEl(formName) {
-		this.el = document.getElementById(formName);
+	init(id) {
+		this.el = document.getElementById(id);
 	}
 
 	/**
-	 * Set up form element properties.
-	 * @param {string} formName
+	 * Return a form field.
+	 * @param {string} name name attribute of the field
+	 * @return {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null}
 	 */
-	init(formName) {
-		this.setFormEl(formName);
-		// fields that are part of the Image section (XmlInclude kept for compatibility with old naming)
-		this.arrFld.forEach(fld => {
-			const el = document.getElementById(fld[0]);
-			if (el) {
-				el.xmlInclude = true;
-			}
-		});
-		// readonly fields
-		['ImgFolder', 'ImgName', 'DateAdded', 'LastChange'].forEach(id => {
-			const el = document.getElementById(id);
-			if (el) {
-				el.xmlInclude = true;
-			}
-		});
+	getField(name) {
+		return this.el.elements.namedItem(name);
 	}
 
 	/**
@@ -86,47 +74,18 @@ export class DbForm {
 	 * @return {object} document
 	 */
 	saveJson() {
-		const doc = { Image: {}, Themes: [], Keywords: [], ScientificNames: [], Locations: { CountryId: '', items: [] } };
-		const byId = id => document.getElementById(id);
+		const image = { Id: this.getCurImgId() || '' };
 
-		// simple fields: every element with xmlInclude that is a form field
-		this.arrFld.forEach(fld => {
-			const id = fld[0];
-			const el = byId(id);
-			if (!el || el.id === 'Theme') {
-				return;
-			}
-			doc.Image[id] = this.getFieldValue(el);
+		this.arrFld.forEach(([name]) => {
+			image[name] = this.getFieldValue(this.getField(name));
 		});
-		// fields shown on the form but only read from the database
-		['ImgFolder', 'ImgName', 'DateAdded', 'LastChange'].forEach(id => {
-			const el = byId(id);
-			if (el) {
-				doc.Image[id] = el.value;
-			}
-		});
-
-
-		// themes (select multiple)
-		const theme = byId('Theme');
-		if (theme) {
-			for (let i = 0; i < theme.options.length; i++) {
-				if (theme.options[i].selected) {
-					doc.Themes.push({ Id: theme.options[i].value });
-				}
-			}
-		}
-
-		doc.ScientificNames = this.species.getItems();
-		doc.Keywords = this.keywords.getItems();
-
-		// locations
-		const country = byId('CountryId');
-		doc.Locations.CountryId = (country && country.selectedIndex > -1 && country.options[country.selectedIndex].value > -1) ? country.options[country.selectedIndex].value : '';
-		doc.Locations.items = this.locations.getItems();
-
-		doc.Image.Id = this.getCurImgId() || '';
-		return doc;
+		return {
+			Image: image,
+			Themes: Array.from(this.getField('Theme').selectedOptions, option => ({ Id: option.value })),
+			Keywords: this.keywords.getItems(),
+			ScientificNames: this.species.getItems(),
+			Locations: { CountryId: this.getField('CountryId').value, items: this.locations.getItems() }
+		};
 	}
 
 	/**
@@ -191,7 +150,7 @@ export class DbForm {
 	 * The explorer is part of the form, but its settings are kept.
 	 */
 	reset() {
-		Array.from(this.el.elements).filter(el => !el.closest('#PanelExplorer')).forEach(el => {
+		Array.from(this.el.elements).filter(el => !el.closest('#explorer-panel')).forEach(el => {
 			if (el.type === 'checkbox') {
 				el.checked = false;
 			}
@@ -215,8 +174,8 @@ export class DbForm {
 	 * @param {{NameDe: string, ThemeId: number}} species
 	 */
 	completeFromSpecies(species) {
-		const title = document.getElementById('ImgTitle');
-		const theme = document.getElementById('Theme');
+		const title = this.getField('ImgTitle');
+		const theme = this.getField('Theme');
 
 		if (title.value === '') {
 			title.value = species.NameDe;
@@ -225,16 +184,16 @@ export class DbForm {
 		if (theme.value === '' && species.ThemeId) {
 			theme.value = species.ThemeId;
 		}
-		document.getElementById('Public').checked = true;
+		this.getField('Public').checked = true;
 	}
 
 	/**
 	 * Show the image folder/name as text in the info block above the form.
 	 */
 	updateImgPath() {
-		const parts = ['ImgFolder', 'ImgName'].map(id => document.getElementById(id).value);
+		const parts = ['ImgFolder', 'ImgName'].map(name => this.getField(name).value);
 
-		document.getElementById('ImgPath').textContent = parts.filter(part => part !== '').join('/');
+		document.getElementById('image-path').textContent = parts.filter(part => part !== '').join('/');
 	}
 
 	/**
@@ -242,7 +201,7 @@ export class DbForm {
 	 * @return {{lat: number, lng: number}|null} null if they are missing or not numeric
 	 */
 	getPosition() {
-		const values = ['ImgLat', 'ImgLng'].map(id => document.getElementById(id).value.trim());
+		const values = ['ImgLat', 'ImgLng'].map(name => this.getField(name).value.trim());
 		const [lat, lng] = values.map(Number);
 		const isValid = values.every(value => value !== '') && Number.isFinite(lat) && Number.isFinite(lng);
 
@@ -254,7 +213,7 @@ export class DbForm {
 	 * @return {boolean}
 	 */
 	hasEmptyCoordinates() {
-		return ['ImgLat', 'ImgLng'].every(id => document.getElementById(id).value.trim() === '');
+		return ['ImgLat', 'ImgLng'].every(name => this.getField(name).value.trim() === '');
 	}
 
 	/**
@@ -263,7 +222,7 @@ export class DbForm {
 	 * @param {*} value
 	 */
 	setField(name, value) {
-		const fld = document.getElementById(name);
+		const fld = this.getField(name);
 		if (!fld) {
 			return;
 		}
@@ -386,7 +345,7 @@ export class DbForm {
 	checkFlds() {
 		// only check if country is selected if at least a location is set
 		if (!this.locations.isEmpty()) {
-			const el = document.getElementById('CountryId');
+			const el = this.getField('CountryId');
 			if (el.value === '') {
 				alert('Please select a country for your locations');
 				el.focus();

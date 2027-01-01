@@ -41,7 +41,7 @@ export class FotoDb {
     this.mapTool = null;
     this.curImgId = null;	// id of the image currently open (null if not yet saved)
     this.current = { media: null, id: null, dirty: false };	// currently selected image in the explorer
-    this.arrFld = [];		// [field id, section] of form fields saved to Image
+    this.arrFld = [];		// [field name, section] of form fields saved to Image
     this.pendingRequests = new AbortController();	// cancels the requests of the selected image
   }
 
@@ -49,7 +49,7 @@ export class FotoDb {
    * Initialize the application: build the explorer, form and map.
    */
   init() {
-    // form field list: [id, section]
+    // form field list: [name, section]
     this.arrFld = [
       ['ImgTitle', 'Image'], ['ImgDesc', 'Image'], ['ImgTechInfo', 'Image'],
       ['ImgDateManual', 'Image'], ['ImgDateOriginal', 'Image'],
@@ -66,11 +66,11 @@ export class FotoDb {
     this.initLists();
     this.initExifPanel();
     this.form = new DbForm(this.arrFld, this, this.apiUrl, { species: this.species, keywords: this.keywords, locations: this.locations });
-    this.form.init('FrmDbFoto');
+    this.form.init('image-form');
 
     this.tabContainer = new TabNav();
     this.tabContainer.onChange = id => this.tabChanged(id);
-    this.tabContainer.init('PanelTabs');
+    this.tabContainer.init('preview-tabs');
 
     this.initSplitters();
     this.initExplorers();
@@ -94,7 +94,7 @@ export class FotoDb {
    * @param {string} id
    */
   tabChanged(id) {
-    if (id === 'Tab2') {
+    if (id === 'location-tab') {
       this.showImageOnMap(10);
     }
   }
@@ -107,7 +107,7 @@ export class FotoDb {
     const position = this.form.getPosition();
     this.mapTool.clearMarkers();
     if (position) {
-      this.mapTool.addMarker({ position: position, img: document.getElementById('ImgPreview').src }, 'image');
+      this.mapTool.addMarker({ position: position, img: document.getElementById('image-preview').src }, 'image');
       this.mapTool.centerMap(position, zoomLevel);
     }
   }
@@ -139,22 +139,22 @@ export class FotoDb {
    */
   initSplitters() {
     const main = new Splitter();
-    main.init(document.getElementById('MainSplitter'), document.getElementById('Left1'), document.getElementById('Right1'));
+    main.init(document.getElementById('explorer-column-splitter'), document.getElementById('explorer-column'), document.getElementById('preview-column'));
     const left = new Splitter();
-    left.init(document.getElementById('LeftSplitter'), document.getElementById('PanelExplorer'), document.getElementById('PanelExif'), true);
+    left.init(document.getElementById('explorer-panel-splitter'), document.getElementById('explorer-panel'), document.getElementById('exif-panel'), true);
     const right = new Splitter();
-    right.init(document.getElementById('RightSplitter'), document.getElementById('PanelData'), document.getElementById('PanelTabs'));
+    right.init(document.getElementById('data-panel-splitter'), document.getElementById('data-panel'), document.getElementById('preview-tabs'));
   }
 
   /**
    * Create the explorer and bind the events of its settings.
    */
   initExplorers() {
-    const cont = document.getElementById('ImgExpl');
+    const cont = document.getElementById('explorer-files');
     this.explorer = new Explorer(cont, this.explorerUrl, 'File');
     this.explorer.setDoneFnc(this, this.bindExplorerClicks);
 
-    document.getElementById('FEType').addEventListener('change', e => {
+    document.getElementById('explorer-view').addEventListener('change', e => {
       const type = e.target.value;
       if (type === 'Details') {
         return;
@@ -163,16 +163,16 @@ export class FotoDb {
       this.explorer.setDoneFnc(this, this.bindExplorerClicks);
       this.explorer.loadFiles(this.explorer.dir || '');
     }, false);
-    document.getElementById('FEFilterNotDone').addEventListener('change', () => this.updateFilter(), false);
-    document.getElementById('FEFilterDone').addEventListener('change', () => this.updateFilter(), false);
+    document.getElementById('filter-open').addEventListener('change', () => this.updateFilter(), false);
+    document.getElementById('filter-done').addEventListener('change', () => this.updateFilter(), false);
   }
 
   /**
    * Show the images in the explorer that match the filter settings.
    */
   updateFilter() {
-    const notDone = document.getElementById('FEFilterNotDone').checked;
-    const done = document.getElementById('FEFilterDone').checked;
+    const notDone = document.getElementById('filter-open').checked;
+    const done = document.getElementById('filter-done').checked;
     let filter = 0;
     if (notDone && done) { filter = 3; } else if (done) { filter = 2; } else if (notDone) { filter = 1; }
     this.explorer.filter = filter;
@@ -238,7 +238,7 @@ export class FotoDb {
     if (imgId && window.history.replaceState) {
       window.history.replaceState(null, '', '#' + imgId);
     }
-    document.getElementById('ImgPreview').src = img.src;
+    document.getElementById('image-preview').src = img.src;
 
     if (imgId) {
       this.loadImageById(imgId);
@@ -247,9 +247,8 @@ export class FotoDb {
       this.form.reset();
       this.showImageOnMap();
       this.exifPanel.load(img.src);
-      document.getElementById('ImgFolder').value = this.folderFromSrc(img.src);
-      document.getElementById('ImgName').value = this.nameFromSrc(img.src);
-      this.form.updateImgPath();
+      this.form.setField('ImgFolder', this.folderFromSrc(img.src));
+      this.form.setField('ImgName', this.nameFromSrc(img.src));
     }
   }
 
@@ -269,7 +268,7 @@ export class FotoDb {
         this.curImgId = doc.Image.Id;
         this.form.setCurImgId(doc.Image.Id);
         const src = doc.Image.ImgPath || this.imgSrcFromDoc(doc);
-        document.getElementById('ImgPreview').src = src;
+        document.getElementById('image-preview').src = src;
         this.form.fill(doc);
         this.exifPanel.load(src);
         this.locations.lookUp(this.form.getPosition());
@@ -293,7 +292,7 @@ export class FotoDb {
    * @param {{lat: number, lng: number}|null} position
    */
   completeFromExif(date, position) {
-    const fld = document.getElementById('ImgDateOriginal');
+    const fld = this.form.getField('ImgDateOriginal');
     if (fld.value === '') { fld.value = date; }
     if (position && this.form.hasEmptyCoordinates()) {
       this.mapTool.clearMarkers();
@@ -333,15 +332,15 @@ export class FotoDb {
    * Bind the events of the preview and the links in the form.
    */
   initFormEvents() {
-    document.getElementById('FncSaveImg').addEventListener('click', () => this.form.saveAll(), false);
-    document.getElementById('ImgPreview').addEventListener('click', () => this.zoomImage(), false);
-    document.getElementById('DeselectTheme').addEventListener('click', () => {
-      Array.from(document.getElementById('Theme').options).forEach(option => { option.selected = false; });
+    document.getElementById('save-button').addEventListener('click', () => this.form.saveAll(), false);
+    document.getElementById('image-preview').addEventListener('click', () => this.zoomImage(), false);
+    document.getElementById('deselect-themes-button').addEventListener('click', () => {
+      this.form.selectOptions(this.form.getField('Theme'), []);
     }, false);
 
-    const republish = document.getElementById('FncRepublish');
+    const republish = document.getElementById('republish-link');
     republish.addEventListener('click', () => {
-      const folder = document.getElementById('ImgFolder').value;
+      const folder = this.form.getField('ImgFolder').value;
       republish.href = this.apiUrl + '/publish?folder=' + encodeURIComponent(folder);
     }, false);
   }
@@ -360,13 +359,13 @@ export class FotoDb {
    * Bind the events of the address search.
    */
   initMapEvents() {
-    const addr = document.getElementById('MapAddress');
+    const addr = document.getElementById('map-address');
     addr.addEventListener('keydown', evt => {
       if (evt.key === 'Enter' && addr.value) {
         this.mapTool.findAddress(addr.value, 16);
       }
     }, false);
-    document.getElementById('MapFindAddress').addEventListener('click', () => {
+    document.getElementById('find-address-button').addEventListener('click', () => {
       if (addr.value) {
         this.mapTool.findAddress(addr.value, 12);
       }
@@ -379,9 +378,9 @@ export class FotoDb {
   zoomImage() {
     if (!this.current.media && !this.curImgId) { return; }
     const overlay = document.createElement('div');
-    overlay.className = 'ImgFullScreen';
+    overlay.className = 'fullscreen-preview';
     const img = document.createElement('img');
-    img.src = document.getElementById('ImgPreview').src;
+    img.src = document.getElementById('image-preview').src;
     const cell = document.createElement('div');
     cell.append(img);
     const table = document.createElement('div');
@@ -417,7 +416,7 @@ export class FotoDb {
         this.curImgId = null;
         this.form.setCurImgId(null);
         this.current = { media: null, id: null, dirty: false };
-        document.getElementById('ImgPreview').removeAttribute('src');
+        document.getElementById('image-preview').removeAttribute('src');
         this.form.reset();
         this.form.enableFields();
         this.explorer.parEl.querySelectorAll('tr.selected').forEach(r => r.classList.remove('selected'));
@@ -452,10 +451,10 @@ export class FotoDb {
       const nextRow = [row.previousElementSibling, row.nextElementSibling]
         .find(el => el && !el.classList.contains('dir'));
       nextImg = nextRow ? nextRow.querySelector('img') : null;
-      if (deleteFile || img.parentElement.classList.contains('MarkMissing')) {
+      if (deleteFile || img.parentElement.classList.contains('state-missing')) {
         row.remove();
       } else {
-        img.parentElement.className = 'MarkOpen';
+        img.parentElement.className = 'state-open';
         delete img.dataset.id;
       }
     }
@@ -483,8 +482,8 @@ export class FotoDb {
   moveToImage(dir) {
     // current row: by id if saved, else the selected row in the explorer (image not yet in db has no id)
     let curImg = this.curImgId ? this.explorer.parEl.querySelector('img[data-id="' + this.curImgId + '"]') : null;
-    let row = curImg ? curImg.closest('tr') : document.querySelector('#ImgExpl tr.selected');
-    const rows = Array.from(document.querySelectorAll('#ImgExpl tr:not(.dir)'));
+    let row = curImg ? curImg.closest('tr') : document.querySelector('#explorer-files tr.selected');
+    const rows = Array.from(document.querySelectorAll('#explorer-files tr:not(.dir)'));
     if (!rows.length) { return; }
     let idx = row ? rows.indexOf(row) : -1;
     if (idx > -1) {
@@ -509,7 +508,7 @@ export class FotoDb {
     this.explorer.parEl.querySelectorAll('img').forEach(el => {
       if (el.src === img.src) {
         const td = el.parentElement;
-        if (td) { td.className = 'MarkDone'; }
+        if (td) { td.className = 'state-done'; }
       }
     });
   }

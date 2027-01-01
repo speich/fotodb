@@ -1,14 +1,14 @@
 
-#CanvasImgPreview { border: 1px solid #aaaaaa; background-color: white; padding: 0.5rem; }
+.preview-frame { border: 1px solid #aaaaaa; background-color: white; padding: 0.5rem; }
 
-#ImgPreview {
+.image-preview {
     position: relative;
     width: -moz-available;
     width: available;
     object-fit: contain;
 }
 
-.ImgFullScreen {
+.fullscreen-preview {
     position: absolute;
     z-index: 10;
     left: 0;
@@ -19,24 +19,24 @@
     cursor: pointer;
 }
 
-.ImgFullScreen div {
+.fullscreen-preview div {
     display: table;
     height: 100%;
     width: 100%;
 }
 
-.ImgFullScreen div div {
+.fullscreen-preview div div {
     display: table-cell;
     vertical-align: middle;
     text-align: center;
 }
 
-.ImgFullScreen img {
+.fullscreen-preview img {
     border: 2px solid #000000;
 }
 
-#updateExif { cursor: pointer; }
+.update-exif { cursor: pointer; }
 
-#map-container {
+.map-container {
     height: calc(100% - 24rem);
 }

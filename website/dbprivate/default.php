@@ -6,31 +6,38 @@ use WebsiteTemplate\Html\SelectField;
 require_once __DIR__.'/../scripts/php/inc_script.php';
 
 $q = $db->sqlite->query('SELECT * FROM Countries ORDER BY NameEn ASC');
-$country = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'CountryId');
+$country = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'country');
+$country->setName('CountryId');
 $country->setDefaultText('Land wählen');
 
 $q = $db->sqlite->query("SELECT Id, CASE WHEN Code NOT NULL THEN Name ||' ('||Code||')' ELSE Name END Name FROM FilmTypes ORDER BY Name ASC");
-$filmType = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'FilmTypeId');
+$filmType = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'film-type');
+$filmType->setName('FilmTypeId');
 $filmType->setSelected('10');
+$filmType->addCssClass('film-type');
 
 $q = $db->sqlite->query('SELECT * FROM Rating ORDER BY Name ASC');
-$rating = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'RatingId');
+$rating = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'rating');
+$rating->setName('RatingId');
 $rating->setDefaultText(false);
 $rating->setSelected(2);
+$rating->addCssClass('rating');
 
 $q = $db->sqlite->query('SELECT * FROM Themes ORDER BY NameDe ASC');
-$theme = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'Theme');
+$theme = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'theme');
+$theme->setName('Theme');
 $theme->setMultiple();
 $theme->setDefaultText(false);
-$theme->setCssStyle('height: 12.5rem');
+$theme->addCssClass('theme');
 
 $q = $db->sqlite->query('SELECT * FROM Locations ORDER BY Name ASC');
-$location = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'Location');
+$location = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'known-locations');
 $location->setMultiple();
 $location->setDefaultText(false);
+$location->addCssClass('known-locations');
 
 $q = $db->sqlite->query('SELECT Id, NameDe FROM Sexes ORDER BY NameDe ASC');
-$speciesSex = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'SpeciesSexId');
+$speciesSex = new SelectField($q->fetchAll(PDO::FETCH_NUM), 'species-sex');
 $speciesSex->setDefaultText(false);
 $speciesSex->setSelected(4);
 ?>
@@ -49,120 +56,120 @@ $speciesSex->setSelected(4);
 </head>
 
 <body>
-<form id="FrmDbFoto">
-    <div id="LayoutSplit1">
-        <div id="Left1">
-            <div id="LayoutSplit3">
-            		<div id="PanelExplorer" class="Panel">
-                                <div class="ExplTopBar">View<select id="FEType">
+<form id="image-form" class="image-form">
+    <div class="page-layout">
+        <div id="explorer-column" class="explorer-column">
+            <div class="panel-stack">
+            		<div id="explorer-panel" class="explorer-panel panel">
+                                <div class="explorer-toolbar">View<select id="explorer-view">
                                         <option value="File" selected="selected">file explorer</option>
                                         <option value="Image">image explorer</option>
                                         <option value="Details">details</option>
                                     </select>
-                                    to do<input id="FEFilterNotDone" type="checkbox" checked>
-                                    done<input id="FEFilterDone" type="checkbox" checked>
+                                    to do<input id="filter-open" type="checkbox" checked>
+                                    done<input id="filter-done" type="checkbox" checked>
                                 </div>
-                                <div id="ImgExplCont">
-                                    <div id="ImgExpl" class="txtSmall"></div>
+                                <div class="explorer-content">
+                                    <div id="explorer-files" class="small-text"></div>
                                 </div>
                             </div>
-                <div id="LeftSplitter" class="Splitter horizontal" title="drag to resize, double click to collapse"></div>
-                <div id="PanelExif" class="txtSmall Panel"></div>
+                <div id="explorer-panel-splitter" class="splitter horizontal" title="drag to resize, double click to collapse"></div>
+                <div id="exif-panel" class="exif-panel small-text panel"></div>
             </div>
-        </div><!-- End Left1 -->
-        <div id="MainSplitter" class="Splitter vertical" title="drag to resize, double click to collapse"></div>
-        <div id="Right1">
-            <div id="PanelTabs">
-                    <div id="TabBar" class="TabBar">
-                        <a href="#Tab1">Details</a>
-                        <a href="#Tab2">Location</a>
+        </div><!-- End explorer-column -->
+        <div id="explorer-column-splitter" class="splitter vertical" title="drag to resize, double click to collapse"></div>
+        <div id="preview-column" class="preview-column">
+            <div id="preview-tabs" class="preview-tabs">
+                    <div class="tab-bar">
+                        <a href="#details-tab">Details</a>
+                        <a href="#location-tab">Location</a>
                     </div>
-                    <div id="Tab1" class="TabPanel">
-                        <div id="CanvasImgPreview"><img src="layout/images/spacer.gif" alt="Preview" id="ImgPreview">
+                    <div id="details-tab" class="tab-panel">
+                        <div class="preview-frame"><img src="layout/images/spacer.gif" alt="Preview" id="image-preview" class="image-preview">
                         </div>
-                    </div><!-- End Tab1 -->
-               					<div id="Tab2" class="TabPanel hidden">
-                        <div id="map-container"></div>
-                        <label for="MapAddress">find Address</label>
-                        <input id="MapAddress" type="text">
-                        <input id="MapFindAddress" type="button" value="find">
+                    </div><!-- End details-tab -->
+               					<div id="location-tab" class="tab-panel hidden">
+                        <div id="map-container" class="map-container"></div>
+                        <label for="map-address">find Address</label>
+                        <input id="map-address" type="text">
+                        <input id="find-address-button" type="button" value="find">
                         <div>
-                            <label for="CountryId">Country</label><br>
+                            <label for="country">Country</label><br>
                             <?php echo $country->render(); ?>
                         </div>
                         <div>
-                            <label for="ImgLat">latitude</label><br>
-                            <input id="ImgLat" type="text">
+                            <label for="latitude">latitude</label><br>
+                            <input id="latitude" name="ImgLat" type="text">
                         </div>
                         <div>
-                            <label for="ImgLng">longitude</label><br>
-                            <input id="ImgLng" type="text">
+                            <label for="longitude">longitude</label><br>
+                            <input id="longitude" name="ImgLng" type="text">
                         </div>
                         <div>
-                            <label for="LocationName">Ort</label><br>
-                            <input type="text" id="LocationName"><br>
+                            <label for="location-name">Ort</label><br>
+                            <input type="text" id="location-name"><br>
                             <?php echo $location->render(); ?>
                         </div>
-                        <div id="Locations" class="ContList"></div>
-                        Show location<input type="checkbox" id="ShowLoc">
-                    </div><!-- End Tab2 -->
-                </div><!-- End PanelTabs -->
-                </div><!-- End Right1 -->
-                <div id="RightSplitter" class="Splitter vertical" title="drag to resize, double click to collapse"></div>
-                <div id="PanelData" class="Panel">
-                    <div id="ImgInfo">
-                        <div id="ImgPath"></div>
-                        <div class="InfoRow"><span class="InfoLabel">date original (from exif data)</span><input id="ImgDateOriginal" type="text" readonly></div>
-                        <div class="InfoRow"><span class="InfoLabel">date added</span><input id="DateAdded" type="text" readonly></div>
-                        <div class="InfoRow"><span class="InfoLabel">last changed</span><input id="LastChange" type="text" readonly></div>
-                        <input name="ImgFolder" id="ImgFolder" type="hidden">
-                        <input id="ImgName" type="hidden">
+                        <div id="location-list" class="entry-list location-list"></div>
+                        Show location<input type="checkbox" name="ShowLoc">
+                    </div><!-- End location-tab -->
+                </div><!-- End preview-tabs -->
+                </div><!-- End preview-column -->
+                <div id="data-panel-splitter" class="splitter vertical" title="drag to resize, double click to collapse"></div>
+                <div id="data-panel" class="data-panel panel">
+                    <div class="image-info">
+                        <div id="image-path" class="image-path"></div>
+                        <div class="info-row"><span class="info-label">date original (from exif data)</span><input name="ImgDateOriginal" type="text" readonly></div>
+                        <div class="info-row"><span class="info-label">date added</span><input name="DateAdded" type="text" readonly></div>
+                        <div class="info-row"><span class="info-label">last changed</span><input name="LastChange" type="text" readonly></div>
+                        <input name="ImgFolder" type="hidden">
+                        <input name="ImgName" type="hidden">
                     </div>
-                    <div id="DivSpeciesModule">
-                        <div class="SpeciesRow">
-                            <div class="SpeciesSex"><label for="SpeciesSexId">Species sex</label><br>
+                    <div class="species-section">
+                        <div class="species-fields">
+                            <div class="species-sex-field"><label for="species-sex">Species sex</label><br>
                                 <?php echo $speciesSex->render(); ?>
                             </div>
-                            <div class="SpeciesName"><label for="SpeciesNameDe">Species name German</label><br>
-                                <input type="text" id="SpeciesNameDe" class="FldSpeciesFilter"></div>
-                            <div class="SpeciesName"><label for="SpeciesNameEn">Species name English</label><br>
-                                <input type="text" id="SpeciesNameEn" class="FldSpeciesFilter"></div>
-                            <div class="SpeciesName"><label for="SpeciesNameLa">Species name Latin</label><br>
-                                <input type="text" id="SpeciesNameLa" class="FldSpeciesFilter"></div>
+                            <div class="species-name-field"><label for="species-name-de">Species name German</label><br>
+                                <input type="text" id="species-name-de" class="species-name-input"></div>
+                            <div class="species-name-field"><label for="species-name-en">Species name English</label><br>
+                                <input type="text" id="species-name-en" class="species-name-input"></div>
+                            <div class="species-name-field"><label for="species-name-la">Species name Latin</label><br>
+                                <input type="text" id="species-name-la" class="species-name-input"></div>
                         </div>
-                        <div id="Species" class="ContList"></div>
+                        <div id="species-list" class="entry-list species-list"></div>
                     </div>
-                    <label for="ImgTitle">image title</label><input id="ImgTitle" type="text">public<input
-                            type="checkbox" id="Public" checked="checked"><br>
-                    <label for="ImgDesc">image description</label><textarea id="ImgDesc"></textarea><br>
+                    <label for="image-title">image title</label><input id="image-title" name="ImgTitle" class="image-title" type="text">public<input
+                            type="checkbox" name="Public" checked="checked"><br>
+                    <label for="image-description">image description</label><textarea id="image-description" name="ImgDesc" class="image-description"></textarea><br>
                     <div>
                         <div>
-                            <label for="Theme">Theme</label><br>
+                            <label for="theme">Theme</label><br>
                             <?php echo $theme->render(); ?>
-                            <img src="layout/images/deselect.gif" id="DeselectTheme" alt="deselect icon">
+                            <img src="layout/images/deselect.gif" id="deselect-themes-button" alt="deselect icon">
                         </div>
-                        <label for="KeywordName">Keyword</label><br>
-                        <input type="text" id="KeywordName" list="KeywordList" autocomplete="off">
-                        <datalist id="KeywordList"></datalist>
-                        <div id="Keywords" class="ContList"></div>
+                        <label for="keyword-name">Keyword</label><br>
+                        <input type="text" id="keyword-name" list="keyword-suggestions" autocomplete="off">
+                        <datalist id="keyword-suggestions"></datalist>
+                        <div id="keyword-list" class="entry-list keyword-list"></div>
                     </div>
-                    <label for="FilmTypeId">FilmType</label><br>
+                    <label for="film-type">FilmType</label><br>
                     <?php echo $filmType->render(); ?>
                     <div>
-                        <label for="ImgDateManual">Date</label><br>
-                        <input type="text" id="ImgDateManual" class="FldInputTxt">
+                        <label for="image-date">Date</label><br>
+                        <input type="text" id="image-date" name="ImgDateManual">
                     </div>
                     <div>
-                        <label for="RatingId">Rating</label><br>
+                        <label for="rating">Rating</label><br>
                         <?php echo $rating->render(); ?>
                     </div>
-                    <label for="ImgTechInfo">TechInfo</label>
-                    <textarea id="ImgTechInfo"></textarea>
-                    <input type="button" id="FncSaveImg" value="save">
+                    <label for="technical-info">TechInfo</label>
+                    <textarea id="technical-info" name="ImgTechInfo"></textarea>
+                    <input type="button" id="save-button" value="save">
                     <a href="../scripts/php/controller/dbfunctions.php/publish" target="dbfunctions">publish</a>
-                    <a id="FncRepublish" href="../scripts/php/controller/dbfunctions.php/publish" target="dbfunctions">republish current folder</a>
-                </div><!-- End PanelData -->
-    </div><!-- End LayoutSplit1 -->
+                    <a id="republish-link" href="../scripts/php/controller/dbfunctions.php/publish" target="dbfunctions">republish current folder</a>
+                </div><!-- End data-panel -->
+    </div><!-- End page-layout -->
 </form>
 <script src="../scripts/js/GoogleMapKey.js"></script>
 <script>

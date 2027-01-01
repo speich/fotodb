@@ -84,6 +84,6 @@ th {
     display: table-cell;
 }
 
-.txtSmall {
+.small-text {
 	font-size: var(--font-small);
 }

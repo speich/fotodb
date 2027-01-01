@@ -135,7 +135,7 @@ class ExifService
      */
     public function render(array $data): string
     {
-        $str = '<table class="exifData">';
+        $str = '<table class="exif-data">';
         foreach ($data as $heading => $group) {
             $str .= '<tbody>';
             if (is_array($group)) {

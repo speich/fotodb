@@ -1,9 +1,9 @@
 /* Page layout: flex split panels and tab bar.
 
    Splitter structure:
-     #LayoutSplit1 (row): #Left1 | #MainSplitter | #Right1 | #RightSplitter | #PanelData
-     #Left1  -> #LayoutSplit3 (column): #PanelExplorer | #LeftSplitter | #PanelExif
-     #Right1 -> #PanelTabs
+     .page-layout (row): .explorer-column | .splitter | .preview-column | .splitter | .data-panel
+     .explorer-column -> .panel-stack (column): .explorer-panel | .splitter | .exif-panel
+     .preview-column  -> .preview-tabs
    The Splitter class resizes the element before the handle (width or height).
 */
 
@@ -13,11 +13,11 @@ html, body {
 	height: 100%;
 }
 
-#FrmDbFoto {
+.image-form {
 	height: 100%;
 }
 
-#LayoutSplit1 {
+.page-layout {
 	display: flex;
 	height: 100%;
 	width: 100%;
@@ -25,71 +25,71 @@ html, body {
 	inset: 0;
 }
 
-#Left1 {
+.explorer-column {
 	width: 30rem;
 	min-width: 5rem;
 	flex: none;
 	overflow: hidden;
 }
 
-#LayoutSplit3 {
+.panel-stack {
 	display: flex;
 	flex-direction: column;
 	height: 100%;
 }
 
-#PanelExplorer {
+.explorer-panel {
 	flex: none;
 	height: 60%;
 	min-height: 0.25rem;
 	display: flex;
 	flex-direction: column;
-	overflow: hidden;
+	overflow: auto;
 }
 
-.ExplTopBar {
+.explorer-toolbar {
 	flex: none;
 	padding: 0.125rem 0.2rem;
 }
 
-#ImgExplCont {
+.explorer-content {
 	flex: 1 1 auto;
 	overflow: auto;
 }
 
-#PanelExif {
+.exif-panel {
 	flex: 1 1 auto;
 	overflow: auto;
 	min-height: 0;
 }
 
-.ExifSection {
+.exif-section {
 	margin-bottom: 0.5rem;
 }
 
-.ExifSection h3 {
+.exif-section h3 {
 	margin: 0 0 0.15rem 0;
 	font-size: 1rem;
 	border-bottom: 1px solid #aaa;
 }
 
-.ExifSection table {
+.exif-section table {
 	width: 100%;
 	table-layout: fixed;
 }
 
-.ExifSection td {
+.exif-section td {
 	padding: 0 0.3rem 0.1rem 0;
 	vertical-align: top;
 	overflow-wrap: anywhere;
 }
 
-.ExifSection td:first-child {
+.exif-section td:first-child {
 	color: rgb(100, 100, 100);
 	width: 40%;
 }
 
-#Right1 {
+.preview-column {
 	flex: 1 1 auto;
 	min-width: 0;
 	overflow: hidden;
@@ -97,7 +97,7 @@ html, body {
 	flex-direction: column;
 }
 
-#PanelTabs {
+.preview-tabs {
 	flex: 1 1 auto;
 	display: flex;
 	flex-direction: column;
@@ -105,14 +105,14 @@ html, body {
 	overflow: hidden;
 }
 
-.TabBar {
+.tab-bar {
 	flex: none;
 	display: flex;
 	gap: 0.125rem;
 	padding: 0.125rem 0.06rem 0 0.125rem;
 }
 
-.TabBar a {
+.tab-bar a {
 	border: 1px solid #888;
 	border-bottom: 0;
 	background: #d9cfc3;
@@ -121,23 +121,23 @@ html, body {
 	color: #333;
 }
 
-.TabBar a.current {
+.tab-bar a.current {
 	background: #fffdf4;
 	font-weight: bold;
 }
 
-.TabPanel {
+.tab-panel {
 	flex: 1 1 auto;
 	overflow: auto;
 	padding: 0.4rem;
 	border: 1px solid #888;
 }
 
-.TabPanel.hidden {
+.tab-panel.hidden {
 	display: none;
 }
 
-#PanelData {
+.data-panel {
 	flex: none;
 	min-width: 10rem;
 	overflow: auto;
@@ -145,30 +145,30 @@ html, body {
 }
 
 /* splitter panels share inner spacing */
-.Panel {
+.panel {
 	padding: 0.75rem;
 	box-sizing: border-box;
 }
 
 /* splitter handles */
-.Splitter {
+.splitter {
 	flex: none;
 	background: #b08e6f;
 	border: 1px solid #7d6248;
 	box-sizing: border-box;
 }
 
-.Splitter.vertical {
+.splitter.vertical {
 	width: 0.3rem;
 	cursor: col-resize;
 }
 
-.Splitter.horizontal {
+.splitter.horizontal {
 	height: 0.3rem;
 	cursor: row-resize;
 }
 
-.Splitter:hover {
+.splitter:hover {
 	background: #8f6e50;
 }
 

@@ -5,7 +5,7 @@
  */
 
 /**
- * A tabbed navigation is made up of a tab bar (.TabBar) with links and a number
+ * A tabbed navigation is made up of a tab bar (.tab-bar) with links and a number
  * of div elements as tabs. The hash of each link should be the element id of the
  * corresponding div (tab) to display.
  * Visibility is controlled by css classes only: 'hidden' on the tabs and 'current' on the links.
@@ -46,7 +46,7 @@ export class TabNav {
 	 * @return {HTMLAnchorElement[]}
 	 */
 	getLinks() {
-		return Array.from(this.domNode.querySelectorAll('.TabBar a'))
+		return Array.from(this.domNode.querySelectorAll('.tab-bar a'))
 			.filter(link => document.getElementById(link.hash.substring(1)));
 	}
 

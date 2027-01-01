@@ -12,7 +12,7 @@ export class KeywordList {
 	 */
 	constructor(apiUrl) {
 		this.apiUrl = apiUrl;
-		this.list = new EntryList('Keywords');
+		this.list = new EntryList('keyword-list');
 		this.pendingLookup = new AbortController();	// cancels the lookup of typed names
 	}
 
@@ -20,7 +20,7 @@ export class KeywordList {
 	 * Set up the autocomplete of the input field (typeahead-standalone.js).
 	 */
 	init() {
-		const input = document.getElementById('KeywordName');
+		const input = document.getElementById('keyword-name');
 
 		typeahead({
 			input: input,

@@ -1,53 +1,49 @@
-#PanelExplorer {
-    overflow: auto;
-}
-
-.FileExplorer {
+.file-explorer {
     width: 100%;
 }
 
-.FileExplorer tr {
+.file-explorer tr {
     cursor: pointer;
 }
 
-.FileExplorer td {
+.file-explorer td {
     padding: 0.25rem;
     vertical-align: top;
 }
 
-.FileExplorer td:nth-child(1) {
+.file-explorer td:nth-child(1) {
     width: min-content;
 }
 
-.FileExplorer td:nth-child(2) {
+.file-explorer td:nth-child(2) {
     text-align: right;
     width: 100%;
 }
 
-.FileExplorer img {
+.file-explorer img {
     width: 8rem;
 }
 
-.FileExplorer .dir img {
+.file-explorer .dir img {
     width: auto;
 }
 
-.FileExplorer a {
+.file-explorer a {
     text-decoration: none;
 }
 
 
-.FileExplorer .selected {
+.file-explorer .selected {
     background-color: #00aaff;
 }
 
-.MarkDone, .MarkOpen {
+.state-done, .state-open {
     position: relative;
     padding-right: 1rem;
 }
 
 /* green dot top-left of the thumbnail cell for images already in the database */
-.MarkDone::after, .MarkOpen::after {
+.state-done::after, .state-open::after {
     content: '';
     position: absolute;
     top: 0.35rem;
@@ -57,22 +53,22 @@
     border-radius: 50%;
 }
 
-.MarkDone::after {
+.state-done::after {
     background-color: var(--green-accent);
 }
 
-.MarkOpen::after {
+.state-open::after {
     background-color: var(--red-accent);
 }
 
-.exifData th[scope="row"] {
+.exif-data th[scope="row"] {
     text-align: left;
     color: #aaa;
     min-width: 12em;
     overflow-wrap: anywhere;
 }
 
-.exifData th[scope="rowgroup"] {
+.exif-data th[scope="rowgroup"] {
     text-align: left;
     font-weight: bold;
 }

@@ -12,8 +12,8 @@ export class SpeciesList {
 	 */
 	constructor(apiUrl) {
 		this.apiUrl = apiUrl;
-		this.list = new EntryList('Species');
-		this.sexField = document.getElementById('SpeciesSexId');
+		this.list = new EntryList('species-list');
+		this.sexField = document.getElementById('species-sex');
 		this.pendingLookup = new AbortController();	// cancels the lookup of typed names
 		this.onSelect = null;	// called with the species the user has added
 	}
@@ -22,25 +22,28 @@ export class SpeciesList {
 	 * Set up the autocomplete of the three name fields and the sex field.
 	 */
 	init() {
-		['NameDe', 'NameEn', 'NameLa'].forEach(col => this.initNameField(col));
+		this.initNameField('species-name-de', 'NameDe');
+		this.initNameField('species-name-en', 'NameEn');
+		this.initNameField('species-name-la', 'NameLa');
 
 		// pressing enter or changing the sex field jumps to the German name field
 		// note: has to be keydown, because the keyup of the enter key adding a species already ends up here
 		this.sexField.addEventListener('keydown', evt => {
 			if (evt.key === 'Enter' && !evt.repeat) {
 				evt.preventDefault();
-				document.getElementById('SpeciesNameDe').focus();
+				document.getElementById('species-name-de').focus();
 			}
 		}, false);
-		this.sexField.addEventListener('change', () => document.getElementById('SpeciesNameDe').focus(), false);
+		this.sexField.addEventListener('change', () => document.getElementById('species-name-de').focus(), false);
 	}
 
 	/**
 	 * Set up the autocomplete of a name field (typeahead-standalone.js).
+	 * @param {string} id id of the input field
 	 * @param {string} col name of the column to search: NameDe, NameEn or NameLa
 	 */
-	initNameField(col) {
-		const input = document.getElementById('Species' + col);
+	initNameField(id, col) {
+		const input = document.getElementById(id);
 
 		typeahead({
 			input: input,

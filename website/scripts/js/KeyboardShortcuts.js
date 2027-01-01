@@ -82,7 +82,7 @@ export class KeyboardShortcuts {
 		}
 		const image = { ...this.copiedDoc.Image };
 		const keptFields = ['ImgFolder', 'ImgName', 'DateAdded', 'LastChange'];
-		if (document.getElementById('ImgDateOriginal').value !== '') { keptFields.push('ImgDateOriginal'); }
+		if (this.form.getField('ImgDateOriginal').value !== '') { keptFields.push('ImgDateOriginal'); }
 		if (!this.form.hasEmptyCoordinates()) { keptFields.push('ImgLat', 'ImgLng'); }
 		keptFields.forEach(id => { delete image[id]; });
 		this.form.fill({ ...this.copiedDoc, Image: image });

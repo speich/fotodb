@@ -42,3 +42,17 @@ See `.junie/plans/fotodb-modernization.md`.
 
 - use verbs for method names and adjectives for properties
 
+### Naming
+
+| What | Style | Example |
+|---|---|---|
+| JS/PHP classes | UpperCamelCase | `ExifPanel` |
+| JS/PHP properties and methods | lowerCamelCase | `readDate()` |
+| CSS classes, element ids | kebab-case | `exif-section`, `image-preview` |
+| `data-` attributes | kebab-case | `data-sex-id` (in JS `dataset.sexId`) |
+| `name` of form fields saved to the database | same as the key in the JSON document and the database column | `ImgTitle` |
+
+- Name ids and classes after their purpose, not their type or position (`save-button`, not `FncSaveImg` or `Right1`), and do not abbreviate.
+- Style with classes, never with ids. Only set an id if a label, a link or the JS needs it.
+- Read and write the form fields by name with `DbForm.getField()`, not by id.
+
