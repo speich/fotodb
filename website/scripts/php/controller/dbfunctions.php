@@ -204,21 +204,19 @@ switch ($route[0]) {
                 $indexer->populate();
                 $output .= 'created image search index<br>';
                 // copy database to target and remove private records
+                ob_start(); // the exporter prints what it does, but nothing may be sent before the headers
                 try {
                     if ($imgFolder === '') {
                         $exporter->publish();
                     } else {
-                        $output .= 'republishing folder '.$imgFolder.'...<br>';
+                        echo 'republishing folder '.$imgFolder.'...<br>';
                         $exporter->republish($imgFolder);
                     }
-                    $output .= 'db copy successful<br>';
+                    echo 'db copy successful<br>';
                 } catch (RuntimeException $exception) {
-                    $output .= 'Error exporting database:<br>';
-                    $output .= $exception->getMessage();
+                    echo 'Error exporting database:<br>'.$exception->getMessage().'<br>';
                 }
-
-
-                $output .= 'done';
+                $output .= ob_get_clean().'done';
                 $header->setContentType('html');
                 $response = $output;
                 break;

@@ -30,6 +30,25 @@ docker exec frankenphp sh -c 'php -l /app/fotodb/website/scripts/php/controller/
   docker exec assets bun build --no-bundle /app/fotodb/website/scripts/js/FotoDb.js
   ```
 
+## Tests
+
+Browser tests are in `tests/`. They run on the host and need `python3`, `chromium` and `chromedriver`, but no packages:
+
+```bash
+python3 tests/run.py               # all tests, about 10 seconds
+python3 tests/run.py hash species  # only tests whose name contains one of the words
+```
+
+The export to the website has its own test, which runs in the container with a temporary database:
+
+```bash
+docker exec frankenphp php /app/fotodb/tests/export.php
+```
+
+- Run the export test after changing `Exporter.php` or adding a table with image data. Photos of persons are private, nothing of them may be published.
+- Run the browser tests after changing JS, `default.php` or the CSS, and add a test for each fixed bug.
+- They never change the database: `tests/stub.js` records all writes instead of sending them. The images are made up (`tests/fixtures.py`), do not use real ones, they change.
+
 ## Modernization plan
 
 See `.junie/plans/fotodb-modernization.md`.

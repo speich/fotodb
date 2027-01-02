@@ -25,6 +25,10 @@ class Exporter
     private string $pathTargetImages;
 
     public const string SQL_UPDATEABLE = 'LastChange > DatePublished OR DatePublished IS NULL';
+
+    /** Tables with data of an image, linked by the column ImgId */
+    private const array IMAGE_TABLES = ['Exif', 'Xmp', 'Images_Themes', 'Images_Keywords', 'Images_ScientificNames', 'Images_Locations', 'Images_fts'];
+
     private string $pathSourceDb;
 
     /**
@@ -98,31 +102,38 @@ class Exporter
         set_time_limit(0);
 
         $targetDb = $this->copyDatabase();
-        $this->copyImages($this->db,$targetDb);
-
-        // Note: Since the database is just copied over, we have to delete *all* private records every time.
-        //      Doing this only for changed/new records is not enough,
-        //      because previously deleted ones, get copied again.
-        $sql = 'DELETE FROM Images WHERE Public = 0';
-        $num = $targetDb->exec($sql);
-        echo "deleted $num from table Images<br>";
-
-        $sql = 'UPDATE Images SET ImgLat = NULL, ImgLng = NULL WHERE ShowLoc = 0';
-        $targetDb->exec($sql);
-
-        $sql = 'DELETE FROM Exif WHERE ImgId IN (SELECT Id FROM Images WHERE Public = 0)';
-        $num = $targetDb->exec($sql);
-        echo "deleted $num from table Exif<br>";
-
-        $sql = 'UPDATE Exif SET GPSAltitude = NULL, GPSLatitude = NULL, GPSLongitude = NULL WHERE ImgId IN (SELECT Id FROM Images WHERE ShowLoc = 0)';
-        $targetDb->exec($sql);
-
-        $sql = 'DELETE FROM Images_fts WHERE ImgId IN (SELECT Id FROM Images WHERE Public = 0)';
-        $num = $targetDb->exec($sql);
-        echo "deleted $num from table Images_fts<br>";
+        $this->deletePrivateData($targetDb);    // before copying the images, because that might fail
+        $this->copyImages($this->db, $targetDb);
 
         $this->setRecordsPublished($this->db);
         $this->setRecordsPublished($targetDb);
+    }
+
+    /**
+     * Delete all data from the target database that is not meant to be public:
+     * everything about images that are not public, and the coordinates of images with a hidden location.
+     * Since the database is just copied over, this has to be done for *all* records every time.
+     * Doing this only for changed/new records is not enough, because previously deleted ones get copied again.
+     * @param Sqlite $targetDb
+     */
+    private function deletePrivateData(Sqlite $targetDb): void
+    {
+        // images never saved with the form have no public state (null), they are private as well
+        $num = $targetDb->exec('DELETE FROM Images WHERE Public IS NOT 1');
+        echo "deleted $num from table Images<br>";
+
+        foreach (self::IMAGE_TABLES as $table) {
+            $num = $targetDb->exec("DELETE FROM $table WHERE ImgId NOT IN (SELECT Id FROM Images)");
+            echo "deleted $num from table $table<br>";
+        }
+
+        $targetDb->exec('UPDATE Images SET ImgLat = NULL, ImgLng = NULL WHERE ShowLoc = 0');
+        $targetDb->exec('UPDATE Exif SET GPSAltitude = NULL, GPSLatitude = NULL, GPSLongitude = NULL
+            WHERE ImgId IN (SELECT Id FROM Images WHERE ShowLoc = 0)');
+
+        // deleted data stays readable in the search index and in the file until they are rebuilt
+        $targetDb->exec("INSERT INTO Images_fts(Images_fts) VALUES('optimize')");
+        $targetDb->exec('VACUUM');
     }
 
     /**
@@ -196,13 +207,15 @@ class Exporter
     }
 
     /**
-     * Delete an image from the filesystem.
-     * @param string $img
+     * Delete an image and its thumbnail from the filesystem.
+     * @param string $img path of the image
      */
     public function deleteImage(string $img): void
     {
-        if ((is_file($img) === true) && unlink(realpath($img)) === false) {
-            throw new RuntimeException('could not delete image: '.$img);
+        foreach ([$img, str_replace('/images/', '/images/thumbs/', $img)] as $file) {
+            if (is_file($file) && unlink(realpath($file)) === false) {
+                throw new RuntimeException('could not delete image: '.$file);
+            }
         }
     }
 
@@ -236,11 +249,10 @@ class Exporter
      */
     private function copyImage(string $srcImg, string $destImg): array
     {
-        unlink($destImg);   // for some reason copy cannot overwrite
+        $this->deleteImage($destImg);   // for some reason copy cannot overwrite
         if (copy($srcImg, $destImg)) {
             $thumbnail = new Thumbnail();
             $destPath = str_replace('/images/', '/images/thumbs/', $destImg);
-            unlink($destPath);
             $thumbnail->create($destImg, $destPath, $thumbnail->width);
             $imgSize = getimagesize($destImg);
             $thumbSize = getimagesize($destPath);

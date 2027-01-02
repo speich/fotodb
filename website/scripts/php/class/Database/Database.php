@@ -370,11 +370,15 @@ class Database
             return null;
         }
         $sql = 'INSERT INTO Images (Id, ImgFolder, ImgName, DateAdded, LastChange)
-			VALUES (NULL, :imgFolder, :imgName,'.time().','.time().')';
+			VALUES (NULL, :imgFolder, :imgName,'.time().','.time().')
+			ON CONFLICT DO NOTHING';    // unique index on folder and name, in case another request was faster
         $stmt = $this->sqlite->prepare($sql);
         $stmt->bindParam(':imgName', $imgName);
         $stmt->bindParam(':imgFolder', $imgFolder);
         $stmt->execute();
+        if ($stmt->rowCount() === 0) {
+            return null;
+        }
         $imgId = (int)$this->sqlite->lastInsertId();
         // insert exif data
         $this->handleExif($imgId, $imgFolder.'/'.$imgName);
