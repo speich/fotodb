@@ -25,7 +25,7 @@ $response = null;
 
 if ($type !== null) {
     if ($dir !== null) {
-        $path = preg_replace("/[\"'<>;:]/", "", $dir);
+        $path = preg_replace("/[\"'<>;:]/", '', $dir);
     }
     else {
         $LastDir = $prefs->load('Explorer.LastDir', 1);
