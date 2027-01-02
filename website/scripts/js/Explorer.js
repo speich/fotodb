@@ -87,8 +87,9 @@ export class Explorer {
 					folderImg.src = 'layout/images/folder.gif';
 					a.append(folderImg, item.name);
 					const td = document.createElement('td');
+					td.colSpan = 2;	// the name needs more space than the thumbnail column has
 					td.append(a);
-					tr.append(td, document.createElement('td'));
+					tr.append(td);
 				}
 				else {
 					const img = document.createElement('img');
