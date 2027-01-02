@@ -18,9 +18,9 @@ $prefs = new Preferences();
 $fs = new FileExplorer($db);
 $fs->setTopDir($config->paths->imagesWebRoot);
 
-$type = isset($_GET['Type']) ? $_GET['Type'] : null;
-$dir = isset($_GET['Dir']) ? $_GET['Dir'] : null;
-$filter = isset($_GET['Filter']) ? $_GET['Filter'] : null;
+$type = $_GET['Type'] ?? null;
+$dir = $_GET['Dir'] ?? null;
+$filter = $_GET['Filter'] ?? null;
 $response = null;
 
 if ($type !== null) {
@@ -29,7 +29,7 @@ if ($type !== null) {
     }
     else {
         $LastDir = $prefs->load('Explorer.LastDir', 1);
-        if (is_null($LastDir)) {
+        if ($LastDir === null) {
             $path = $fs->getTopDir();
         }
         else {
